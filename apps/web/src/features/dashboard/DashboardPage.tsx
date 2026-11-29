@@ -17,7 +17,7 @@ import { TransactionForm } from '../transactions/TransactionForm'
 import { TransactionRow } from '../transactions/TransactionRow'
 import { useUndoableTransactionDelete } from '../transactions/useUndoableTransactionDelete'
 import { useBudgetStore } from '../../shared/state/budget-store'
-import { calculateFinancialPosition } from '@kinsen/budget-domain'
+import { calculateFinancialPosition, summarizeSubscriptions } from '@kinsen/budget-domain'
 import { localToday } from '../../shared/format/date'
 import { useAssetStore } from '../../shared/state/asset-store'
 import { useSettingsStore } from '../../shared/state/settings-store'
@@ -46,6 +46,7 @@ export function DashboardPage() {
   const goldHoldings = assetData.assets.filter(asset => asset.goldPricing && !asset.archivedAt && asset.createdAt <= (overview?.today ?? localToday()))
   const dashboardSections = useSettingsStore((state) => state.dashboardSections)
   const assetPosition = useMemo(() => calculateFinancialPosition(assetData, overview?.today ?? localToday()), [assetData, overview?.today])
+  const subscriptionSummary = useMemo(() => snapshot && overview ? summarizeSubscriptions(snapshot, overview.today) : null, [snapshot, overview])
   const hasActiveLiabilities = assetData.liabilities.some((liability) => !liability.archivedAt)
   const navigate = useNavigate()
   const [formOpen, setFormOpen] = useState(false)
@@ -89,6 +90,15 @@ export function DashboardPage() {
         <article className="stat-card"><span className="stat-label">Actual spending</span><strong>{formatIdr(overview.actualSpent)}</strong><span className="stat-detail">{period ? `of ${formatIdr(period.totalAmount)} total` : 'This period'}</span><ProgressBar className="app-progress-bar" value={period ? overview.actualSpent / period.totalAmount * 100 : 0} label="Actual spending as a portion of total budget" style={{'--color-accent': 'var(--green)'} as CSSProperties} isLabelHidden /></article>
         <article className="stat-card"><span className="stat-label">Outstanding commitments</span><strong>{formatIdr(overview.outstandingCommitments)}</strong><span className="stat-detail">Only unpaid amounts are reserved</span><Link color="inherit" className="stat-link" href="/commitments">See what’s coming <Icon name="arrow" size={14} /></Link></article>
         <article className="stat-card"><span className="stat-label">Protected reserve</span><strong>{formatIdr(overview.protectedReserve)}</strong><span className="stat-detail">Kept out of today’s spending number</span><span className="reserve-status"><Icon name="check" size={14} />Protected</span></article>
+      </section>}
+      {dashboardSections.overview && subscriptionSummary && <section className="section-block dashboard-assets-summary" aria-labelledby="dashboard-overview-title">
+        <div className="section-heading"><div><p className="eyebrow">AT A GLANCE</p><h2 id="dashboard-overview-title">Spending overview</h2></div><Link className="text-link" color="inherit" href="/subscriptions">Subscriptions <Icon name="arrow" size={15} /></Link></div>
+        <div className="dashboard-assets-metrics">
+          <article><span>Spent this period</span><strong>{formatIdr(overview.actualSpent)}</strong></article>
+          <article><span>Subscriptions / month</span><strong>{formatIdr(Math.round(subscriptionSummary.monthlyCostIdr))}</strong><span>{subscriptionSummary.activeCount} active</span></article>
+          <article><span>Still to pay</span><strong>{formatIdr(overview.outstandingCommitments)}</strong><span>{overview.upcomingCommitments.filter((item) => item.outstandingAmount > 0).length} commitments</span></article>
+          <article><span>Due in 7 days</span><strong>{formatIdr(subscriptionSummary.upcoming7Days.reduce((sum, item) => sum + item.outstandingAmount, 0))}</strong><span>Subscription renewals</span></article>
+        </div>
       </section>}
       {dashboardSections.assets && assetStatus === 'ready' && <section className="section-block dashboard-assets-summary" aria-labelledby="dashboard-assets-title">
         <div className="section-heading"><div><p className="eyebrow">FINANCIAL POSITION</p><h2 id="dashboard-assets-title">Your assets</h2><p className="dashboard-assets-note">Separate from Safe to Spend Today.</p></div><Link className="text-link" color="inherit" href="/assets">View assets <Icon name="arrow" size={15} /></Link></div>
