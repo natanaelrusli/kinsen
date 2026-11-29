@@ -90,6 +90,7 @@ export type SidebarWidth = (typeof sidebarWidthOptions)[number]['value']
 
 export const dashboardSectionOptions = [
   { value: 'summary', label: 'Budget summary', description: 'Actual spending, outstanding commitments, and protected reserve.' },
+  { value: 'overview', label: 'Spending overview', description: 'Expenses, subscriptions, and commitments at a glance.' },
   { value: 'assets', label: 'Your assets', description: 'Your financial position, separate from daily spending.' },
   { value: 'categories', label: 'Category pulse', description: 'Spending progress across your budget categories.' },
   { value: 'commitments', label: 'Still to pay', description: 'Upcoming and overdue planned expenses.' },
@@ -143,7 +144,7 @@ export const defaultPreferences: AppPreferences = {
   weekStartsOn: 'sunday',
   layoutDensity: 'comfortable',
   playfulMotion: true,
-  dashboardSections: { summary: true, assets: true, categories: true, commitments: true, activity: true },
+  dashboardSections: { summary: true, overview: true, assets: true, categories: true, commitments: true, activity: true },
   moneyStyle: 'full',
   backdropStyle: 'plain',
   cheerTone: 'gentle',
