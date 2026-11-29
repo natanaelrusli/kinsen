@@ -798,6 +798,9 @@ a:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
 }
 
 @media (width < 1024px) {
+  /* body's min-height: 100vh is taller than the 100dvh workspace while a mobile browser's toolbar is
+     showing, which made the whole shell scroll and rubber-band. Only <main> should scroll. */
+  html:has(.app-workspace), body:has(.app-workspace) { height: 100dvh; min-height: 0; overflow: hidden; overscroll-behavior: none; }
   .app-workspace { display: grid; height: 100dvh; grid-template-rows: minmax(0, 1fr) auto; overflow: hidden; }
   .app-workspace > .app-frame { min-height: 0; height: 100%; }
   .app-frame [role="main"] { min-width: 0; scroll-padding-block: var(--spacing-4); }
@@ -1124,3 +1127,22 @@ a:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
 .expense-sheet-chip { display: inline-flex; align-items: center; gap: var(--spacing-2); }
 .new-recurring-type { padding: var(--spacing-3); border: var(--border-width) dashed var(--color-border); border-radius: var(--radius-element); }
 .new-recurring-type-trigger { align-self: flex-start; }
+
+/* Settings → Mobile navigation: a live, drag-and-drop preview of the phone's bottom bar. */
+.nav-editor-bar { min-height: calc(var(--spacing-12) + var(--spacing-6)); padding: var(--spacing-2) var(--spacing-3); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-background-surface); }
+.nav-editor-bar[data-over="true"], .nav-editor-more[data-over="true"] { border-color: var(--color-text-accent); background: var(--color-accent-muted); }
+.nav-editor-slot, .nav-editor-empty, .nav-editor-fixed { position: relative; flex: 1; min-width: 0; }
+.nav-editor-empty { min-height: var(--spacing-12); border: var(--border-width) dashed var(--color-border); border-radius: var(--radius-element); }
+.nav-editor-chip { justify-content: center; min-height: var(--spacing-12); padding: var(--spacing-1); border-radius: var(--radius-element); color: var(--color-text-secondary); text-align: center; }
+.nav-editor-chip .astryx-text { min-width: 0; overflow: hidden; color: inherit; font-size: var(--font-size-sm); text-overflow: ellipsis; white-space: nowrap; }
+.nav-editor-chip-overlay { background: var(--color-accent-muted); color: var(--color-text-accent); box-shadow: var(--shadow); cursor: grabbing; }
+.nav-editor-handle { cursor: grab; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.nav-editor-handle:focus-visible { outline: var(--spacing-0-5) solid var(--color-text-accent); outline-offset: var(--spacing-0-5); }
+.nav-editor-slot > .nav-editor-handle { border-radius: var(--radius-element); background: var(--color-accent-muted); }
+.nav-editor-slot > .nav-editor-handle .nav-editor-chip { color: var(--color-text-accent); }
+.nav-editor-slot[data-dragging="true"], .nav-editor-row[data-dragging="true"] { opacity: .35; }
+.nav-editor-remove { position: absolute; inset-block-start: calc(-1 * var(--spacing-2)); inset-inline-end: calc(-1 * var(--spacing-1)); }
+.nav-editor-add { flex: 0 0 auto; align-self: center; width: var(--spacing-14, 3.5rem); height: var(--spacing-14, 3.5rem); border-radius: var(--radius-full); background: var(--color-accent-card); color: var(--color-text-inverse); }
+.nav-editor-more { padding: var(--spacing-3); border: var(--border-width) dashed var(--color-border); border-radius: var(--radius-lg); }
+.nav-editor-row { min-height: var(--spacing-12); padding-block: var(--spacing-1); border-bottom: var(--border-width) solid var(--color-border); }
+.nav-editor-row > .nav-editor-handle { flex: 1; min-width: 0; min-height: var(--spacing-11); }

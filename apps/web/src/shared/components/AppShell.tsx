@@ -12,7 +12,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { TopNav, TopNavHeading } from '@astryxdesign/core/TopNav'
 import { createStaticSource } from '@astryxdesign/core/Typeahead'
 import { UserButton, useAuth } from '@clerk/react'
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { matchPath, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { useBudgetStore } from '../state/budget-store'
 import { useAssetStore } from '../state/asset-store'
@@ -23,7 +23,7 @@ import { Icon, type IconName } from './Icon'
 import { Celebration } from './Celebration'
 import { TransactionForm } from '../../features/transactions/TransactionForm'
 import { SyncConflictBanner } from './SyncConflictBanner'
-import { colorModeOptions, useSettingsStore, type ColorMode } from '../state/settings-store'
+import { colorModeOptions, defaultMobileNavIds, useSettingsStore, type ColorMode } from '../state/settings-store'
 
 type Destination = {
   id: string
@@ -45,6 +45,9 @@ const destinations: Destination[] = [
   { id: 'settings', to: '/settings', label: 'Settings', icon: 'settings', keywords: ['preferences', 'appearance'] },
   { id: 'account', to: '/account', label: 'Account settings', icon: 'account', keywords: ['profile', 'account'] },
 ]
+
+/** Destinations a user can pin to the mobile bottom bar (Account stays in More). */
+export const mobileNavOptions = destinations.filter((destination) => destination.id !== 'account').map(({ id, label, icon }) => ({ id, label, icon }))
 
 const destinationsById = new Map(destinations.map((destination) => [destination.id, destination]))
 
@@ -264,11 +267,13 @@ export function AppSidebar() {
   )
 }
 
-const mobilePrimaryIds: Record<string, true | undefined> = { overview: true, activity: true, assets: true }
-const mobilePrimaryDestinations = destinations.filter((destination) => mobilePrimaryIds[destination.id])
-const mobileSecondaryDestinations = destinations.filter((destination) => !mobilePrimaryIds[destination.id])
-// The centered "New expense" button sits between these two groups, so More stays the fifth slot.
+// The centered "New expense" button sits between these two groups, so More stays the last slot.
 const mobileNavSplit = 2
+
+function pinnedDestinations(ids: readonly string[]): Destination[] {
+  const pinned = ids.flatMap((id) => destinationsById.get(id) ?? [])
+  return pinned.length > 0 ? pinned : defaultMobileNavIds.flatMap((id) => destinationsById.get(id) ?? [])
+}
 
 function MobileNavItem({ destination, pathname }: { destination: Destination; pathname: string }) {
   return (
@@ -290,6 +295,9 @@ function MobileNavigation() {
   const [expenseMounted, setExpenseMounted] = useState(false)
   const navigationRef = useRef<HTMLElement>(null)
   const moreButtonRef = useRef<HTMLButtonElement>(null)
+  const mobileNavIds = useSettingsStore((state) => state.mobileNavIds)
+  const mobilePrimaryDestinations = useMemo(() => pinnedDestinations(mobileNavIds), [mobileNavIds])
+  const mobileSecondaryDestinations = useMemo(() => destinations.filter((destination) => !mobilePrimaryDestinations.includes(destination)), [mobilePrimaryDestinations])
   const secondaryActive = mobileSecondaryDestinations.some((destination) => routeMatches(pathname, destination.to))
 
   useEffect(() => {
