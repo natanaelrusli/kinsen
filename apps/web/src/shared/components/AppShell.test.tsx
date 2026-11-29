@@ -250,6 +250,28 @@ describe('AppShell navigation', () => {
     expect(Array.from(bar.children).indexOf(add)).toBe(2)
     expect(bar.children).toHaveLength(5)
   })
+  it('shows the pages the user pinned to the mobile bar and moves the rest to More', async () => {
+    const user = userEvent.setup()
+    useSettingsStore.setState({ mobileNavIds: ['calendar', 'subscriptions'] })
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <LinkProvider component={RouterLink}>
+          <Routes>
+            <Route element={<AppShell />}>
+              <Route path="/" element={<h1>Overview page</h1>} />
+            </Route>
+          </Routes>
+        </LinkProvider>
+      </MemoryRouter>,
+    )
+
+    const navigation = within(screen.getByRole('navigation', { name: 'Mobile navigation' }))
+    expect(navigation.getAllByRole('link').map((link) => link.textContent)).toEqual(['Calendar', 'Subscriptions'])
+    await user.click(navigation.getByRole('button', { name: 'More' }))
+    const more = within(screen.getByRole('region', { name: 'More destinations' }))
+    expect(more.getByRole('link', { name: 'Overview' })).toBeInTheDocument()
+    expect(more.queryByRole('link', { name: 'Calendar' })).not.toBeInTheDocument()
+  })
   it('offers the PLN tracker in More and marks its status as local-only', async () => {
     const user = userEvent.setup()
     render(

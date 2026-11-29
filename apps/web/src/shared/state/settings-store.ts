@@ -97,6 +97,10 @@ export const dashboardSectionOptions = [
   { value: 'activity', label: 'Recent activity', description: 'Your latest expenses with edit and delete actions.' },
 ] as const
 
+/** Bottom-bar slots besides the centered "New expense" button and "More". */
+export const maxMobileNavItems = 3
+export const defaultMobileNavIds: readonly string[] = ['overview', 'activity', 'assets']
+
 type DashboardSection = (typeof dashboardSectionOptions)[number]['value']
 type DashboardSections = Record<DashboardSection, boolean>
 
@@ -115,6 +119,7 @@ export type AppPreferences = {
   cheerTone: CheerTone
   celebrateOnSave: boolean
   sidebarWidth: SidebarWidth
+  mobileNavIds: string[]
 }
 
 type SettingsState = AppPreferences & {
@@ -133,6 +138,7 @@ type SettingsState = AppPreferences & {
   setCheerTone: (cheerTone: CheerTone) => void
   setCelebrateOnSave: (celebrateOnSave: boolean) => void
   setSidebarWidth: (sidebarWidth: SidebarWidth) => void
+  setMobileNavIds: (mobileNavIds: string[]) => void
 }
 
 export const defaultPreferences: AppPreferences = {
@@ -150,6 +156,7 @@ export const defaultPreferences: AppPreferences = {
   cheerTone: 'gentle',
   celebrateOnSave: true,
   sidebarWidth: 'default',
+  mobileNavIds: [...defaultMobileNavIds],
 }
 
 const preferencesStorageKey = 'kinsen-preferences'
@@ -165,6 +172,12 @@ function isColorMode(value: unknown): value is ColorMode {
 /** Keeps stored preferences inside the current option list, so removed options fall back to the default. */
 function optionValue<T extends string>(value: unknown, options: readonly { value: T }[], fallback: T): T {
   return options.some((option) => option.value === value) ? value as T : fallback
+}
+
+function readMobileNavIds(value: unknown): string[] {
+  if (!Array.isArray(value)) return [...defaultMobileNavIds]
+  const ids = [...new Set(value.filter((id): id is string => typeof id === 'string'))].slice(0, maxMobileNavItems)
+  return ids.length > 0 ? ids : [...defaultMobileNavIds]
 }
 
 function readDashboardSections(value: unknown): DashboardSections {
@@ -201,6 +214,7 @@ function readPreferences(): AppPreferences {
       cheerTone: cheerToneOptions.some((option) => option.value === value.cheerTone) ? value.cheerTone as CheerTone : defaultPreferences.cheerTone,
       celebrateOnSave: typeof value.celebrateOnSave === 'boolean' ? value.celebrateOnSave : defaultPreferences.celebrateOnSave,
       sidebarWidth: optionValue<SidebarWidth>(value.sidebarWidth, sidebarWidthOptions, defaultPreferences.sidebarWidth),
+      mobileNavIds: readMobileNavIds(value.mobileNavIds),
     }
   } catch {
     return defaultPreferences
@@ -235,6 +249,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
       cheerTone: changes.cheerTone ?? current.cheerTone,
       celebrateOnSave: changes.celebrateOnSave ?? current.celebrateOnSave,
       sidebarWidth: changes.sidebarWidth ?? current.sidebarWidth,
+      mobileNavIds: changes.mobileNavIds ?? current.mobileNavIds,
     }
     set({ ...changes, persistenceStatus: savePreferences(preferences) ? 'saved' : 'error' })
   }
@@ -256,5 +271,6 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
     setCheerTone: (cheerTone) => update({ cheerTone }),
     setCelebrateOnSave: (celebrateOnSave) => update({ celebrateOnSave }),
     setSidebarWidth: (sidebarWidth) => update({ sidebarWidth }),
+    setMobileNavIds: (mobileNavIds) => update({ mobileNavIds: readMobileNavIds(mobileNavIds) }),
   }
 })

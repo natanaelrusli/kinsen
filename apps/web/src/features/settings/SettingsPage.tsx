@@ -8,7 +8,8 @@ import type { KeyboardEvent } from 'react'
 import { useEffect, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Icon, type IconName } from '../../shared/components/Icon'
-import { backdropStyleOptions, cheerToneOptions, colorModeOptions, cornerStyleOptions, dashboardSectionOptions, headingStyleOptions, moneyStyleOptions, sidebarWidthOptions, surfaceStyleOptions, themeColorOptions, useSettingsStore } from '../../shared/state/settings-store'
+import { backdropStyleOptions, cheerToneOptions, colorModeOptions, cornerStyleOptions, dashboardSectionOptions, headingStyleOptions, maxMobileNavItems, moneyStyleOptions, sidebarWidthOptions, surfaceStyleOptions, themeColorOptions, useSettingsStore } from '../../shared/state/settings-store'
+import { MobileNavEditor } from './MobileNavEditor'
 import { BankEmailSettings } from './BankEmailSettings'
 import { formatIdr } from '../../shared/format/money'
 
@@ -17,6 +18,7 @@ const categories: { value: string; label: string; description: string; icon: Ico
   { value: 'layout', label: 'Layout & motion', description: 'Adjust spacing and interaction effects.', icon: 'settings' },
   { value: 'calendar', label: 'Calendar', description: 'Set up your preferred calendar week.', icon: 'calendar' },
   { value: 'dashboard', label: 'Dashboard', description: 'Choose the sections on your Overview.', icon: 'overview' },
+  { value: 'mobile-nav', label: 'Mobile navigation', description: 'Pick the pages pinned to the bottom bar.', icon: 'settings' },
   { value: 'bank-email', label: 'Bank email import', description: 'Configure BCA transaction email preferences.', icon: 'receipt' },
 ]
 
@@ -314,6 +316,14 @@ export function SettingsPage() {
                   value={dashboardSections[section.value]} onChange={(visible) => setDashboardSection(section.value, visible)} className="settings-toggle-row" />
               ))}
               <Button label="View dashboard" variant="secondary" href="/" />
+            </Stack>
+          )}
+
+          {category.value === 'mobile-nav' && (
+            <Stack className="settings-group" gap={3}>
+              <Heading level={3}>Bottom bar pages</Heading>
+              <Text>Choose and arrange up to {maxMobileNavItems} pages for the bottom bar on your phone. Everything else stays under More.</Text>
+              <MobileNavEditor />
             </Stack>
           )}
 
