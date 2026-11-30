@@ -1,3 +1,4 @@
+import { BottomSheet } from '@astryxdesign/core/BottomSheet'
 import { Button } from '@astryxdesign/core/Button'
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
@@ -15,12 +16,11 @@ import { PageSkeleton } from '../../shared/components/PageSkeleton'
 import { useBudgetStore } from '../../shared/state/budget-store'
 import { TransactionForm } from '../transactions/TransactionForm'
 import { useSettingsStore } from '../../shared/state/settings-store'
+import { useIsMobile } from '../../shared/hooks/use-is-mobile'
 
 const weekdayLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 const compactAmount = (amount: number) => formatCompactIdr(amount).replace(/^(-?)Rp\s?/, '$1')
-
-const MOBILE_CALENDAR_QUERY = '(max-width: 640px)'
 
 function monthStart(date: DateOnly): DateOnly {
   const { year, month } = parseDateOnly(date)
@@ -39,18 +39,19 @@ export function CalendarPage() {
   const initialize = useBudgetStore((state) => state.initialize)
   const snapshot = useBudgetStore((state) => state.snapshot)
   const overview = useBudgetStore((state) => state.overview)
+  const isMobile = useIsMobile()
   const weekStartsOn = useSettingsStore((state) => state.weekStartsOn)
   const [month, setMonth] = useState<DateOnly>(() => monthStart(localToday()))
   const [selectedDate, setSelectedDate] = useState<DateOnly>(() => localToday())
   const [expenseDate, setExpenseDate] = useState<DateOnly | null>(null)
-  const [mobileDetailsOpen, setMobileDetailsOpen] = useState(false)
+  const [detailsOpen, setDetailsOpen] = useState(false)
   const [pendingExpenseDate, setPendingExpenseDate] = useState<DateOnly | null>(null)
 
   useEffect(() => {
-    if (mobileDetailsOpen || pendingExpenseDate === null) return
+    if (detailsOpen || pendingExpenseDate === null) return
     setExpenseDate(pendingExpenseDate)
     setPendingExpenseDate(null)
-  }, [mobileDetailsOpen, pendingExpenseDate])
+  }, [detailsOpen, pendingExpenseDate])
 
   const monthLabel = formatMonth(month)
   const monthPrefix = month.slice(0, 7)
@@ -104,12 +105,12 @@ export function CalendarPage() {
   const selectedDateLabel = formatDate(selectedDate, { weekday: 'long', day: 'numeric', month: 'long' })
   const handleSelectDate = (date: DateOnly) => {
     setSelectedDate(date)
-    if (window.matchMedia?.(MOBILE_CALENDAR_QUERY).matches) setMobileDetailsOpen(true)
+    setDetailsOpen(true)
   }
   const handleAddExpense = () => {
-    if (mobileDetailsOpen) {
+    if (detailsOpen) {
       setPendingExpenseDate(selectedDate)
-      setMobileDetailsOpen(false)
+      setDetailsOpen(false)
       return
     }
     setExpenseDate(selectedDate)
@@ -152,6 +153,17 @@ export function CalendarPage() {
   )
 
 
+  const sheetBody = (
+    <>
+      {isMobile && <h2 className="day-detail-sheet-title">{selectedDateLabel}</h2>}
+      {renderDayDetails()}
+      <div className="day-detail-sticky-actions">
+        <Button label="Add expense on this date" variant="primary" className="button button-primary" type="button" aria-label="Add expense on this date" isDisabled={!selectedInBudget} onClick={handleAddExpense} icon={<Icon name="plus" size={16} />}>Add expense</Button>
+        {!selectedInBudget && <span>Outside the budget period</span>}
+      </div>
+    </>
+  )
+
   return (
     <Stack className="calendar-page" gap={5}>
       <PageHeader
@@ -183,7 +195,6 @@ export function CalendarPage() {
           {busiest && <small>{formatDate(busiest[0], { weekday: 'short', day: 'numeric', month: 'short' })}</small>}
         </Stack>
       </Grid>
-      <Grid columns={{ minWidth: 320, max: 2 }} gap={5} align="start" className="calendar-layout">
         <section className="calendar-panel" aria-label={`${monthLabel} spending calendar`}>
           <Grid columns={7} gap={0} className="calendar-weekdays" aria-hidden="true">
             {weekdays.map((day) => <span key={day}>{day}</span>)}
@@ -205,37 +216,18 @@ export function CalendarPage() {
             })}
           </Grid>
         </section>
-        <aside className="day-detail-panel" aria-label={`Details for ${selectedDateLabel}`}>
-          <Stack gap={4}>
-            <header className="day-detail-heading">
-              <Stack gap={0.5}>
-                <p className="eyebrow">SELECTED DAY</p>
-                <h2>{selectedDateLabel}</h2>
-              </Stack>
-              <Button label="Add expense on this date" variant="secondary" className="button button-outline" type="button" aria-label="Add expense on this date" isDisabled={!selectedInBudget} onClick={handleAddExpense} icon={<Icon name="plus" size={16} />}>Add expense</Button>
-            </header>
-            {renderDayDetails()}
-          </Stack>
-        </aside>
-      </Grid>
-      <Dialog
-        isOpen={mobileDetailsOpen}
-        onOpenChange={setMobileDetailsOpen}
-        purpose="info"
-        maxHeight="90dvh"
-      >
-        <DialogHeader
-          title={selectedDateLabel}
-          subtitle="Actual spending and unpaid commitments for this date."
-          onOpenChange={setMobileDetailsOpen}
-        />
-        <Stack gap={4} className="day-detail-dialog-content">
-          <Stack direction="horizontal" justify="end">
-            <Button label="Add expense on this date" variant="ghost" className="icon-button" type="button" aria-label="Add expense on this date" isDisabled={!selectedInBudget} onClick={handleAddExpense} icon={<Icon name="plus" size={18} />} isIconOnly />
-          </Stack>
-          {renderDayDetails()}
-        </Stack>
-      </Dialog>
+      {isMobile
+        ? <BottomSheet isOpen={detailsOpen} onOpenChange={setDetailsOpen} label={selectedDateLabel} height="capped" purpose="info">
+            <Stack gap={4} className="day-detail-sheet-content">
+              {sheetBody}
+            </Stack>
+          </BottomSheet>
+        : <Dialog isOpen={detailsOpen} onOpenChange={setDetailsOpen} purpose="info" width={440} maxHeight="100dvh" position={{ top: 0, bottom: 0, end: 0 }} className="day-detail-side-sheet">
+            <DialogHeader title={selectedDateLabel} subtitle="Actual spending and unpaid commitments for this date." onOpenChange={setDetailsOpen} />
+            <Stack gap={4} className="day-detail-sheet-content">
+              {sheetBody}
+            </Stack>
+          </Dialog>}
       <TransactionForm open={expenseDate !== null} initialDate={expenseDate ?? undefined} onClose={() => setExpenseDate(null)} />
     </Stack>
   )

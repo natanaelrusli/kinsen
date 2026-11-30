@@ -51,14 +51,51 @@ describe('CalendarPage', () => {
     const grid = document.querySelector<HTMLElement>('.calendar-grid')
     const selectedDay = within(grid!).getByRole('button', { name: /^Saturday, 28 February\./ })
     expect(selectedDay).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Saturday, 28 February')
+    fireEvent.click(selectedDay)
+    expect(screen.getByRole('dialog', { name: /Saturday, 28 February/ })).toBeInTheDocument()
   })
 
-  it('keeps the mobile calendar grid and opens selected-day details in a dialog', () => {
+  it('opens selected-day details in a side sheet', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date(2026, 9, 6, 12))
     vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
       matches: query === '(max-width: 640px)',
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })))
+    useBudgetStore.setState({
+      status: 'ready',
+      snapshot: {
+        period: { startDate: '2026-10-01', endDate: '2026-10-31' },
+        transactions: [{ id: 'tx-1', date: '2026-10-08', description: 'Market purchase', categoryId: 'food', amount: 25_000 }],
+        categories: [{ id: 'food', name: 'Food' }],
+      } as never,
+      overview: { occurrences: [], today: '2026-10-06' } as never,
+    })
+    render(<MemoryRouter><CalendarPage /></MemoryRouter>)
+
+    const grid = document.querySelector<HTMLElement>('.calendar-grid')
+    expect(grid).toBeInTheDocument()
+    expect(document.querySelector('.calendar-agenda')).not.toBeInTheDocument()
+    const selectedDay = within(grid!).getByRole('button', { name: /^Thursday, 8 October/ })
+    fireEvent.click(selectedDay)
+
+    const dialog = screen.getByRole('dialog', { name: /Thursday, 8 October/ })
+    expect(within(dialog).getByText('Market purchase')).toBeInTheDocument()
+    expect(within(dialog).getByText('Food')).toBeInTheDocument()
+    expect(selectedDay).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('opens selected-day details in a bottom sheet on mobile', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 9, 6, 12))
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
+      matches: query === '(max-width: 1023.98px)',
       media: query,
       onchange: null,
       addListener: vi.fn(),
