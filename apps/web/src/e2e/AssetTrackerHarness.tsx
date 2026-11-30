@@ -52,7 +52,7 @@ function initializeHarness(): Promise<void> {
       // Spreads spending across the month so the calendar has something to show.
       if (search.get('calendar-e2e') === '1' && !existing.transactions.some((item) => item.id === 'e2e-cal-0')) {
         const month = today.slice(0, 7)
-        const rows: Array<[number, string, number, string]> = [[2, 'food', 85_000, 'Lunch'], [2, 'transport', 40_000, 'Ride'], [4, 'food', 310_000, 'Groceries'], [7, 'personal', 650_000, 'Haircut & shoes'], [9, 'food', 120_000, 'Dinner'], [13, 'transport', 200_000, 'Fuel'], [16, 'food', 95_000, 'Cafe'], [21, 'personal', 1_250_000, 'Headphones'], [24, 'food', 70_000, 'Lunch'], [27, 'transport', 55_000, 'Ride']]
+        const rows: Array<[number, string, number, string]> = [[2, 'food', 85_000, 'Lunch'], [2, 'transport', 40_000, 'Ride'], [4, 'food', 310_000, 'Groceries'], [7, 'personal', 650_000, 'Haircut & shoes'], [9, 'food', 120_000, 'Dinner'], [13, 'transport', 200_000, 'Fuel'], [16, 'food', 95_000, 'Cafe'], [21, 'personal', 1_250_000, 'Headphones'], [24, 'food', 70_000, 'Lunch'], [27, 'transport', 55_000, 'Ride'], ...Array.from({ length: 9 }, (_, i): [number, string, number, string] => [2, i % 2 ? 'food' : 'personal', 20_000 + i * 5_000, `Extra purchase ${i + 1}`])]
         for (const [index, [day, categoryId, amount, description]] of rows.entries()) {
           await budgetRepository.saveTransaction({ id: `e2e-cal-${index}`, description, categoryId, amount, date: `${month}-${String(day).padStart(2, '0')}` })
         }
@@ -60,6 +60,7 @@ function initializeHarness(): Promise<void> {
       // Pushes Food & groceries past its allocation so the over-budget recovery flow can be exercised.
       if (search.get('over-budget-e2e') === '1' && !existing.transactions.some((item) => item.id === 'e2e-over-budget')) {
         await budgetRepository.saveTransaction({ id: 'e2e-over-budget', description: 'Team dinner', categoryId: 'food', amount: 3_000_000, date: today })
+        await budgetRepository.saveTransaction({ id: 'e2e-over-budget-2', description: 'Flight change fee', categoryId: 'transport', amount: 1_600_000, date: today })
       }
       const [snapshot, overview] = await Promise.all([
         budgetUseCases.getSnapshot(),
