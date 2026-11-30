@@ -154,7 +154,7 @@ export class DexieBudgetRepository implements BudgetRepository, AssetRepository,
     return this.db.accountMetadata.put({ key: 'dataGeneration', value })
   }
 
-  // A remote generation bump replaces only the synced budget. Device-only assets, liabilities and PLN readings are kept unless the user resets everything.
+  // A remote generation bump replaces only the synced budget. Assets and liabilities are synced and cleared too; PLN readings are device-only and kept unless the user resets everything.
   async clearAccountData(options: { keepDeviceOnlyData?: boolean } = {}): Promise<void> {
     const clearDeviceOnlyData = !options.keepDeviceOnlyData
     if (clearDeviceOnlyData) this.mutationEpoch += 1
@@ -180,11 +180,11 @@ export class DexieBudgetRepository implements BudgetRepository, AssetRepository,
           this.db.plannedExpenses.clear(),
           this.db.transactions.clear(),
           this.db.pendingOperations.clear(),
-          clearDeviceOnlyData ? this.db.assetAccounts.clear() : Promise.resolve(),
-          clearDeviceOnlyData ? this.db.assetEntries.clear() : Promise.resolve(),
-          clearDeviceOnlyData ? this.db.assetValuations.clear() : Promise.resolve(),
-          clearDeviceOnlyData ? this.db.liabilityAccounts.clear() : Promise.resolve(),
-          clearDeviceOnlyData ? this.db.liabilityEntries.clear() : Promise.resolve(),
+          this.db.assetAccounts.clear(),
+          this.db.assetEntries.clear(),
+          this.db.assetValuations.clear(),
+          this.db.liabilityAccounts.clear(),
+          this.db.liabilityEntries.clear(),
           clearDeviceOnlyData ? this.db.electricityObservations.clear() : Promise.resolve(),
         ])
       },
@@ -268,6 +268,17 @@ export class DexieBudgetRepository implements BudgetRepository, AssetRepository,
       await this.db.transactions.delete(id)
       await this.db.assetEntries.where('budgetTransactionId').equals(id).delete()
       await this.db.pendingOperations.add({ kind: 'DELETE_TRANSACTION', id, createdAt: Date.now() })
+    })
+  }
+
+  async replaceAssetData(data: AssetData): Promise<void> {
+    await this.db.transaction('rw', this.db.assetAccounts, this.db.assetEntries, this.db.assetValuations, this.db.liabilityAccounts, this.db.liabilityEntries, async () => {
+      await Promise.all([this.db.assetAccounts.clear(), this.db.assetEntries.clear(), this.db.assetValuations.clear(), this.db.liabilityAccounts.clear(), this.db.liabilityEntries.clear()])
+      await this.db.assetAccounts.bulkPut(data.assets)
+      await this.db.assetEntries.bulkPut(data.assetEntries)
+      await this.db.assetValuations.bulkPut(data.valuations)
+      await this.db.liabilityAccounts.bulkPut(data.liabilities)
+      await this.db.liabilityEntries.bulkPut(data.liabilityEntries)
     })
   }
 

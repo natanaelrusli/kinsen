@@ -123,12 +123,30 @@ export class SqliteBudgetRepository {
         DELETE FROM planned_expenses;
         DELETE FROM categories;
         DELETE FROM budget_period;
+        DELETE FROM asset_snapshot;
         UPDATE app_owner SET data_generation = data_generation + 1 WHERE singleton = 1;
       `)
       return this.getDataGeneration()
     })
   }
 
+
+  getAssetSnapshot(): { revision: number; data: unknown | null } {
+    const row = this.database.prepare('SELECT revision, data FROM asset_snapshot WHERE singleton = 1').get() as { revision: number; data: string } | undefined
+    return row ? { revision: row.revision, data: JSON.parse(row.data) } : { revision: 0, data: null }
+  }
+
+  /** Returns the new revision, or null when baseRevision is stale. */
+  saveAssetSnapshot(data: unknown, baseRevision: number): number | null {
+    return this.inTransaction(() => {
+      const current = this.getAssetSnapshot().revision
+      if (current !== baseRevision) return null
+      this.database.prepare(
+        'INSERT INTO asset_snapshot (singleton, revision, data) VALUES (1, ?, ?) ON CONFLICT(singleton) DO UPDATE SET revision = excluded.revision, data = excluded.data',
+      ).run(current + 1, JSON.stringify(data))
+      return current + 1
+    })
+  }
 
   ping(): void {
     this.database.prepare('SELECT 1').get()

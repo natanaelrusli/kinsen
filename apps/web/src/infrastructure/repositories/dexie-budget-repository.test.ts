@@ -336,7 +336,7 @@ describe('Dexie budget/asset transaction atomicity', () => {
     expect(await repository.getObservations()).toEqual([])
   })
 
-  it('keeps device-only assets, liabilities and PLN readings when the account generation changes, but an explicit reset still clears them', async () => {
+  it('clears synced assets but keeps PLN readings when the account generation changes, and an explicit reset still clears them', async () => {
     const repository = new DexieBudgetRepository()
     await repository.clearAccountData()
     const cash = account('cash-generation', 'Cash', 1_000)
@@ -352,11 +352,7 @@ describe('Dexie budget/asset transaction atomicity', () => {
 
     await repository.clearAccountData({ keepDeviceOnlyData: true })
     expect((await repository.getSnapshot()).period).toBeNull()
-    const kept = await repository.getAssetData()
-    expect(kept.assets.map((asset) => asset.id)).toEqual([cash.asset.id])
-    expect(kept.assetEntries.map((entry) => entry.id)).toEqual([cash.openingEntry.id])
-    expect(kept.liabilities.map((item) => item.id)).toEqual([liability.id])
-    expect(kept.liabilityEntries.map((entry) => entry.id)).toEqual(['card-generation-opening'])
+    expect((await repository.getAssetData()).assets).toEqual([])
     expect(await repository.getObservations()).toEqual([reading])
 
     await repository.clearAccountData()
