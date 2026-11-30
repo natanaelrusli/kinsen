@@ -3,7 +3,7 @@ import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Grid } from '@astryxdesign/core/Grid'
 import { Stack } from '@astryxdesign/core/Stack'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Link } from '@astryxdesign/core/Link'
 import type { DateOnly } from '@kinsen/budget-domain'
 import { addDays, addMonths, daysInMonth, parseDateOnly, weekday } from '@kinsen/budget-domain/date-only'
@@ -17,6 +17,8 @@ import { TransactionForm } from '../transactions/TransactionForm'
 import { useSettingsStore } from '../../shared/state/settings-store'
 
 const weekdayLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+
+const compactAmount = (amount: number) => formatCompactIdr(amount).replace(/^(-?)Rp\s?/, '$1')
 
 const MOBILE_CALENDAR_QUERY = '(max-width: 640px)'
 
@@ -74,9 +76,12 @@ export function CalendarPage() {
     const firstWeekday = weekStartsOn === 'sunday' ? 0 : 1
     const weekdayOffset = (weekday(first) - firstWeekday + 7) % 7
     const start = addDays(first, -weekdayOffset)
-    return Array.from({ length: 42 }, (_, index) => addDays(start, index))
+    const { year, month: monthNumber } = parseDateOnly(first)
+    const weeks = Math.ceil((weekdayOffset + daysInMonth(year, monthNumber)) / 7)
+    return Array.from({ length: weeks * 7 }, (_, index) => addDays(start, index))
   }, [month, weekStartsOn])
   const monthActual = Array.from(actualByDate.values()).reduce((sum, amount) => sum + amount, 0)
+  const busiest = Array.from(actualByDate.entries()).reduce<[DateOnly, number] | null>((best, entry) => (!best || entry[1] > best[1] ? entry : best), null)
   const monthPlanned = Array.from(plannedByDate.values()).reduce((sum, amount) => sum + amount, 0)
   const selectedTransactions = (snapshot?.transactions ?? []).filter((transaction) => transaction.date === selectedDate && (!period || (transaction.date >= period.startDate && transaction.date <= period.endDate)))
   const selectedOccurrences = (overview?.occurrences ?? []).filter((occurrence) => occurrence.dueDate === selectedDate)
@@ -112,8 +117,8 @@ export function CalendarPage() {
   const renderDayDetails = () => (
     <>
       <Grid columns={2} gap={3} className="day-detail-totals">
-        <Stack gap={0.5}><span>Actual</span><strong>{formatIdr(selectedActual)}</strong></Stack>
-        <Stack gap={0.5}><span>Still to pay</span><strong>{formatIdr(selectedPlanned)}</strong></Stack>
+        <Stack gap={0.5}><span><span className="legend-dot actual-dot" aria-hidden="true" />Actual</span><strong>{formatIdr(selectedActual)}</strong></Stack>
+        <Stack gap={0.5}><span><span className="legend-dot planned-dot" aria-hidden="true" />Still to pay</span><strong>{formatIdr(selectedPlanned)}</strong></Stack>
       </Grid>
       {!selectedInBudget && <p className="field-hint">This date is outside the budget period.</p>}
       {selectedTransactions.length > 0 && <section className="day-detail-group">
@@ -122,7 +127,7 @@ export function CalendarPage() {
           {selectedTransactions.map((transaction) => <li className="day-entry" key={transaction.id}>
             <Stack gap={0.5} className="day-entry-copy">
               <strong>{transaction.description}</strong>
-              <span>{snapshot.categories.find((category) => category.id === transaction.categoryId)?.name ?? 'Category'}</span>
+              <span className="day-entry-category"><i className="cal-dot" style={{ background: snapshot.categories.find((category) => category.id === transaction.categoryId)?.color }} aria-hidden="true" />{snapshot.categories.find((category) => category.id === transaction.categoryId)?.name ?? 'Category'}</span>
             </Stack>
             <b>−{formatIdr(transaction.amount)}</b>
           </li>)}
@@ -165,16 +170,17 @@ export function CalendarPage() {
       {!inBudgetMonth && <p className="calendar-outside-note"><Icon name="warning" size={17} />This month is outside the saved budget period. No budget totals are included.</p>}
       <Grid columns={{ minWidth: 140, max: 3 }} gap={4} align="center" className="calendar-month-summary" role="group" aria-label="Month totals">
         <Stack gap={0.5} className="calendar-month-metric">
-          <span>Actual this month</span>
+          <span><span className="legend-dot actual-dot" aria-hidden="true" />Actual this month</span>
           <strong>{formatIdr(monthActual)}</strong>
         </Stack>
         <Stack gap={0.5} className="calendar-month-metric">
-          <span>Still to pay</span>
+          <span><span className="legend-dot planned-dot" aria-hidden="true" />Still to pay</span>
           <strong>{formatIdr(monthPlanned)}</strong>
         </Stack>
-        <Stack direction="horizontal" align="center" gap={2} className="calendar-month-legend" role="group" aria-label="Calendar key">
-          <span><span className="legend-dot actual-dot" aria-hidden="true" />Actual</span>
-          <span><span className="legend-dot planned-dot" aria-hidden="true" />Unpaid</span>
+        <Stack gap={0.5} className="calendar-month-metric">
+          <span>Busiest day</span>
+          <strong>{busiest ? formatCompactIdr(busiest[1]) : '—'}</strong>
+          {busiest && <small>{formatDate(busiest[0], { weekday: 'short', day: 'numeric', month: 'short' })}</small>}
         </Stack>
       </Grid>
       <Grid columns={{ minWidth: 320, max: 2 }} gap={5} align="start" className="calendar-layout">
@@ -190,9 +196,11 @@ export function CalendarPage() {
               const isToday = date === today
               const isSelected = date === selectedDate
               const label = `${formatDate(date, { weekday: 'long', month: 'long', day: 'numeric' })}. Actual ${formatIdr(totals.actual)}. Planned ${formatIdr(totals.planned)}.`
-              return <Button key={date} label={label} variant="ghost" type="button" className={`calendar-day${!isCurrentMonth ? ' outside-month' : ''}${!inBudget ? ' outside-budget' : ''}${isToday ? ' is-today' : ''}${isSelected ? ' is-selected' : ''}`} aria-label={label} aria-pressed={isSelected} onClick={() => handleSelectDate(date)}>
+              const isWeekend = [0, 6].includes(weekday(date))
+              const intensity = inBudget && isCurrentMonth && busiest && totals.actual > 0 ? Math.max(0.15, totals.actual / busiest[1]) : 0
+              return <Button key={date} label={label} variant="ghost" type="button" className={`calendar-day${!isCurrentMonth ? ' outside-month' : ''}${!inBudget ? ' outside-budget' : ''}${isToday ? ' is-today' : ''}${isSelected ? ' is-selected' : ''}${isWeekend ? ' is-weekend' : ''}`} style={intensity ? { '--day-intensity': intensity } as CSSProperties : undefined} aria-label={label} aria-pressed={isSelected} onClick={() => handleSelectDate(date)}>
                 <span className="calendar-day-number">{parseDateOnly(date).day}</span>
-                {inBudget && <span className="calendar-day-totals">{totals.actual > 0 && <span className="calendar-actual">{formatCompactIdr(totals.actual)}</span>}{totals.planned > 0 && <span className="calendar-planned">{formatCompactIdr(totals.planned)} planned</span>}</span>}
+                {inBudget && <span className="calendar-day-totals">{totals.actual > 0 && <span className="calendar-actual"><i className="cal-dot" aria-hidden="true" /><span className="cal-amt">{compactAmount(totals.actual)}</span></span>}{totals.planned > 0 && <span className="calendar-planned"><i className="cal-dot" aria-hidden="true" /><span className="cal-amt">{compactAmount(totals.planned)}</span></span>}</span>}
               </Button>
             })}
           </Grid>
@@ -204,7 +212,7 @@ export function CalendarPage() {
                 <p className="eyebrow">SELECTED DAY</p>
                 <h2>{selectedDateLabel}</h2>
               </Stack>
-              <Button label="Add expense on this date" variant="ghost" className="icon-button" type="button" aria-label="Add expense on this date" isDisabled={!selectedInBudget} onClick={handleAddExpense} icon={<Icon name="plus" size={18} />} isIconOnly />
+              <Button label="Add expense on this date" variant="secondary" className="button button-outline" type="button" aria-label="Add expense on this date" isDisabled={!selectedInBudget} onClick={handleAddExpense} icon={<Icon name="plus" size={16} />}>Add expense</Button>
             </header>
             {renderDayDetails()}
           </Stack>
