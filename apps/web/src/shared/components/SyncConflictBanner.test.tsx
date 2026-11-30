@@ -88,4 +88,32 @@ describe('SyncConflictBanner', () => {
     expect(await screen.findByText('Account data changed in another session.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Keep server copy' })).toBeEnabled()
   })
+
+  it('offers to send or discard unsynced changes, and discards only after a confirmation', async () => {
+    getSyncConflict.mockResolvedValue({ localIsSample: false, explanation: 'This device has 2 unsynced changes that the server has not received.', unsentChanges: 2 })
+    resolveSyncConflict.mockResolvedValue(undefined)
+    render(<SyncConflictBanner />)
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Unsynced changes on this device')
+    expect(alert).toHaveTextContent('2 unsynced changes')
+    expect(screen.queryByRole('button', { name: "Use this device's copy" })).toBeNull()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Discard and use server copy' }))
+    expect(resolveSyncConflict).not.toHaveBeenCalled()
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Discard unsynced changes?')
+    await userEvent.click(screen.getByRole('button', { name: 'Discard changes' }))
+    await waitFor(() => expect(resolveSyncConflict).toHaveBeenCalledWith('SERVER'))
+  })
+
+  it('sends the unsynced changes without a confirmation step', async () => {
+    getSyncConflict.mockResolvedValue({ localIsSample: false, explanation: 'This device has 1 unsynced change that the server has not received.', unsentChanges: 1 })
+    resolveSyncConflict.mockResolvedValue(undefined)
+    render(<SyncConflictBanner />)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Send my changes' }))
+
+    await waitFor(() => expect(resolveSyncConflict).toHaveBeenCalledWith('SEND'))
+    expect(refresh).toHaveBeenCalled()
+  })
 })

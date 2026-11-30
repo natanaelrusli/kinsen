@@ -6,15 +6,17 @@ import { BudgetApiClient, BudgetApiError } from '../api/budget-api-client'
 
 // Every conflict ends in NEEDS_DECISION: the user picks one whole copy, so no state is a plain pause.
 export type SyncStatus = 'LOCAL' | 'SYNCING' | 'SYNCED' | 'PENDING' | 'NEEDS_DECISION' | 'ERROR' | 'ACCOUNT_MISMATCH'
-export type SyncConflict = { localIsSample: boolean; explanation: string }
-export type SyncConflictChoice = 'SERVER' | 'DEVICE'
+export type SyncConflict = { localIsSample: boolean; explanation: string; unsentChanges: number }
+export type SyncConflictChoice = 'SERVER' | 'DEVICE' | 'SEND'
 type SyncListener = (status: SyncStatus) => void
 
+const foregroundCheckIntervalMs = 15_000
 const sampleConflictExplanation = 'This device has the sample budget, and the server already has a different budget.'
 const snapshotConflictExplanation = 'This device and the server have different budgets.'
 const rejectedChangeExplanation = 'The server rejected a change because its budget differs from this device.'
 const unsentRemoteOnlyExplanation = 'This device has unsent changes but no budget, and the server has a budget. Keeping the server copy discards the unsent changes.'
 const olderServerGenerationExplanation = 'The server has an older account data generation than this device.'
+const unsentChangesExplanation = (count: number) => `This device has ${count} unsynced ${count === 1 ? 'change' : 'changes'} that the server has not received.`
 const leftoverLocalDataExplanation = 'This device has leftover budget data that the server budget cannot be loaded over.'
 
 export class ApiBudgetRepository implements BudgetRepository {
@@ -27,6 +29,9 @@ export class ApiBudgetRepository implements BudgetRepository {
   private remoteInitialized = false
   // Why a divergence (not a parked import) needs a decision; re-derived from the server on every remote check.
   private conflictExplanation: string | null = null
+  // Set when the decision is about queued local changes (not two whole budgets): the user may send them or discard them.
+  private unsentChanges = 0
+  private lastRemoteCheckAt = 0
   private readonly listeners = new Set<SyncListener>()
   private readonly accountDataListeners = new Set<() => void>()
 
@@ -36,6 +41,11 @@ export class ApiBudgetRepository implements BudgetRepository {
   ) {
     if (typeof window !== 'undefined') {
       window.addEventListener('online', () => {
+        void this.synchronize().catch(() => this.setStatus('ERROR'))
+      })
+      // The server copy is the source of truth: re-read it whenever the app comes back to the foreground.
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState !== 'visible' || Date.now() - this.lastRemoteCheckAt < foregroundCheckIntervalMs) return
         void this.synchronize().catch(() => this.setStatus('ERROR'))
       })
     }
@@ -145,6 +155,7 @@ export class ApiBudgetRepository implements BudgetRepository {
   private async synchronizeRemote(seed?: BudgetSnapshot): Promise<void> {
     let localSnapshot = await this.local.getSnapshot()
     let remoteBudget: { snapshot: BudgetSnapshot; dataGeneration: number }
+    this.lastRemoteCheckAt = Date.now()
     try {
       remoteBudget = await this.api.getSnapshot()
     } catch (error) {
@@ -163,6 +174,7 @@ export class ApiBudgetRepository implements BudgetRepository {
     }
     // The server answered, so any earlier divergence is re-derived from this fresh copy below.
     this.conflictExplanation = null
+    this.unsentChanges = 0
 
     const localGeneration = await this.local.getDataGeneration()
     let localDataChanged = false
@@ -205,7 +217,7 @@ export class ApiBudgetRepository implements BudgetRepository {
     }
     if (!localSnapshot.period && remoteSnapshot.period) {
       if (pending.length) {
-        this.requireDecision(unsentRemoteOnlyExplanation)
+        this.requireDecision(unsentRemoteOnlyExplanation, pending.length)
         return
       }
       try {
@@ -220,8 +232,14 @@ export class ApiBudgetRepository implements BudgetRepository {
     }
 
     if (pending.length) {
-      this.remoteInitialized = true
-      await this.flushPending()
+      // A queued import has its own parked-conflict path, and a copy that already matches just needs its queue drained.
+      if (pending.some((operation) => operation.kind === 'IMPORT_SNAPSHOT') || snapshotsMatch(localSnapshot, remoteSnapshot)) {
+        this.remoteInitialized = true
+        await this.flushPending()
+        return
+      }
+      // Never overwrite the server (or discard local edits) silently: the user decides what happens to the unsynced changes.
+      this.requireDecision(unsentChangesExplanation(pending.length), pending.length)
       return
     }
     if (snapshotsMatch(localSnapshot, remoteSnapshot)) {
@@ -230,12 +248,29 @@ export class ApiBudgetRepository implements BudgetRepository {
       return
     }
 
-    this.requireDecision(describeDifferences(localSnapshot, remoteSnapshot))
+    // Nothing unsynced locally, so the server copy simply wins.
+    await this.adoptServerCopy(remoteSnapshot)
+  }
+
+  private async adoptServerCopy(remoteSnapshot: BudgetSnapshot): Promise<void> {
+    if (!await this.local.adoptRemoteSnapshotIfNoPending(remoteSnapshot)) {
+      // A local edit was queued while the server copy was being read: re-check before deciding anything.
+      this.remoteInitialized = false
+      this.remoteCheckRequested = true
+      this.syncRequested = true
+      return
+    }
+    this.conflictExplanation = null
+    this.unsentChanges = 0
+    this.remoteInitialized = true
+    this.setStatus('SYNCED')
+    this.notifyAccountDataChanges()
   }
 
   // The status is NEEDS_DECISION and remoteInitialized is false, so the next change re-checks the server before it is sent.
-  private requireDecision(explanation: string): void {
+  private requireDecision(explanation: string, unsentChanges = 0): void {
     this.conflictExplanation = explanation
+    this.unsentChanges = unsentChanges
     this.remoteInitialized = false
     this.setStatus('NEEDS_DECISION')
   }
@@ -260,10 +295,10 @@ export class ApiBudgetRepository implements BudgetRepository {
   async getSyncConflict(): Promise<SyncConflict | null> {
     const localIsSample = Boolean((await this.local.getSnapshot()).period?.isSample)
     if ((await this.local.getParkedOperations()).length) {
-      return { localIsSample, explanation: localIsSample ? sampleConflictExplanation : snapshotConflictExplanation }
+      return { localIsSample, explanation: localIsSample ? sampleConflictExplanation : snapshotConflictExplanation, unsentChanges: 0 }
     }
     if (this.conflictExplanation === null) return null
-    return { localIsSample, explanation: this.conflictExplanation }
+    return { localIsSample, explanation: this.conflictExplanation, unsentChanges: this.unsentChanges }
   }
 
   // The user chose which copy survives. Nothing is discarded silently: a failed upload leaves the decision open.
@@ -278,9 +313,19 @@ export class ApiBudgetRepository implements BudgetRepository {
         await this.local.adoptRemoteSnapshot(remoteBudget.snapshot)
         await this.local.setDataGeneration(remoteBudget.dataGeneration)
         this.conflictExplanation = null
+        this.unsentChanges = 0
         this.remoteInitialized = true
         this.setStatus('SYNCED')
         this.notifyAccountDataChanges()
+        return
+      }
+
+      if (choice === 'SEND') {
+        // Replays only the queued changes on top of the server copy; the server's other data is kept.
+        this.conflictExplanation = null
+        this.unsentChanges = 0
+        this.remoteInitialized = true
+        await this.flushPending()
         return
       }
 
@@ -393,7 +438,8 @@ export class ApiBudgetRepository implements BudgetRepository {
     }
     const localSnapshot = await this.local.getSnapshot()
     if (snapshotsMatch(localSnapshot, remoteBudget.snapshot)) return 'MATCH'
-    this.requireDecision(describeDifferences(localSnapshot, remoteBudget.snapshot))
+    // Every queued change was sent, so a difference is something another device changed: take the server copy.
+    await this.adoptServerCopy(remoteBudget.snapshot)
     return 'STOP'
   }
 
@@ -436,23 +482,6 @@ function snapshotsMatch(left: BudgetSnapshot, right: BudgetSnapshot): boolean {
 
 function isEmptySnapshot(snapshot: BudgetSnapshot): boolean {
   return !snapshot.period && snapshot.categories.length === 0 && snapshot.plannedExpenses.length === 0 && snapshot.transactions.length === 0
-}
-
-// Names the parts that differ, with list sizes, so the user can tell which copy is which before choosing.
-function describeDifferences(local: BudgetSnapshot, remote: BudgetSnapshot): string {
-  const localParts = canonicalSnapshot(local)
-  const remoteParts = canonicalSnapshot(remote)
-  const sections = [
-    { label: 'budget period', counts: null },
-    { label: 'categories', counts: [local.categories.length, remote.categories.length] },
-    { label: 'planned expenses', counts: [local.plannedExpenses.length, remote.plannedExpenses.length] },
-    { label: 'transactions', counts: [local.transactions.length, remote.transactions.length] },
-  ]
-  const differing = sections.flatMap((section, index) => {
-    if (JSON.stringify(localParts[index]) === JSON.stringify(remoteParts[index])) return []
-    return [section.counts ? `${section.label} (device ${section.counts[0]}, server ${section.counts[1]})` : section.label]
-  })
-  return `This device and the server have different budgets: ${differing.join(', ')}.`
 }
 
 function canonicalSnapshot(snapshot: BudgetSnapshot): unknown[] {

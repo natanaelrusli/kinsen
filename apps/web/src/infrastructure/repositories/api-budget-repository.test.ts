@@ -48,6 +48,11 @@ class MemoryBudgetRepository {
     this.snapshot = snapshot
     this.pending = []
   }
+  async adoptRemoteSnapshotIfNoPending(snapshot: BudgetSnapshot): Promise<boolean> {
+    if (this.pending.length) return false
+    this.snapshot = snapshot
+    return true
+  }
   async acknowledgePendingOperation(queueId: number): Promise<void> {
     this.pending = this.pending.filter((operation) => operation.queueId !== queueId)
   }
@@ -233,7 +238,7 @@ describe('ApiBudgetRepository background synchronization', () => {
 
     it('reports the sample copy and the decision for the conflict', async () => {
       const { repository } = await parkedSampleImport()
-      await expect(repository.getSyncConflict()).resolves.toEqual({ localIsSample: true, explanation: expect.stringMatching(/sample budget/) })
+      await expect(repository.getSyncConflict()).resolves.toEqual({ localIsSample: true, explanation: expect.stringMatching(/sample budget/), unsentChanges: 0 })
     })
 
     it('keeps the server copy by dropping the local import and adopting the remote budget', async () => {
@@ -270,7 +275,7 @@ describe('ApiBudgetRepository background synchronization', () => {
       await expect(repository.resolveSyncConflict('DEVICE')).rejects.toThrow()
 
       expect(repository.getSyncStatus()).toBe('NEEDS_DECISION')
-      await expect(repository.getSyncConflict()).resolves.toEqual({ localIsSample: true, explanation: expect.stringMatching(/sample budget/) })
+      await expect(repository.getSyncConflict()).resolves.toEqual({ localIsSample: true, explanation: expect.stringMatching(/sample budget/), unsentChanges: 0 })
     })
   })
 
@@ -284,50 +289,103 @@ describe('ApiBudgetRepository background synchronization', () => {
       return { local, remote }
     }
 
-    // Each case must end in a decision (never a plain pause), and each decision must reach SYNCED.
-    it('asks for a decision when both budgets exist and differ, then keeps the server copy and reaches SYNCED', async () => {
+    // Unsent local changes next to a different server copy: the user confirms before anything is sent or discarded.
+    async function unsentDivergence() {
+      const { local: cached, remote } = divergedBudgets()
+      const local = new MemoryBudgetRepository(cached)
+      const unsent: Transaction = { ...cached.transactions[0]!, id: 'unsent-offline', description: 'Offline expense' }
+      await local.saveTransaction(unsent)
+      let server: BudgetSnapshot = remote
+      const api = {
+        getSnapshot: vi.fn(async () => ({ snapshot: server, dataGeneration: 0 })),
+        saveTransaction: vi.fn(async (transaction: Transaction) => {
+          server = { ...server, transactions: [...server.transactions.filter((item) => item.id !== transaction.id), transaction] }
+        }),
+        replaceSnapshot: vi.fn(async (snapshot: BudgetSnapshot) => { server = snapshot; return { snapshot } }),
+      }
+      const repository = repositoryFor(local, api)
+      await repository.seedIfEmpty(cached)
+      await vi.waitFor(() => expect(repository.getSyncStatus()).toBe('NEEDS_DECISION'))
+      return { cached, remote, unsent, local, api, repository }
+    }
+
+    it('adopts the server copy without asking when nothing is unsynced locally', async () => {
       const { local: cached, remote } = divergedBudgets()
       const local = new MemoryBudgetRepository(cached)
       const api = { getSnapshot: vi.fn().mockResolvedValue({ snapshot: remote, dataGeneration: 0 }), replaceSnapshot: vi.fn() }
       const repository = repositoryFor(local, api)
+      const refreshed = vi.fn()
+      repository.subscribeAccountDataChanges(refreshed)
 
       await repository.seedIfEmpty(cached)
-      await vi.waitFor(() => expect(repository.getSyncStatus()).toBe('NEEDS_DECISION'))
-      expect(await repository.getSyncConflict()).toEqual({ localIsSample: true, explanation: expect.stringMatching(/budget period/) })
-      expect(local.snapshot).toBe(cached)
+
+      await vi.waitFor(() => expect(repository.getSyncStatus()).toBe('SYNCED'))
+      expect(local.snapshot).toEqual(remote)
+      expect(refreshed).toHaveBeenCalled()
+      expect(await repository.getSyncConflict()).toBeNull()
       expect(api.replaceSnapshot).not.toHaveBeenCalled()
+    })
+
+    it('does not overwrite a local change queued while the server copy was being adopted', async () => {
+      const { local: cached, remote } = divergedBudgets()
+      const local = new MemoryBudgetRepository(cached)
+      const unsent: Transaction = { ...cached.transactions[0]!, id: 'raced', description: 'Raced' }
+      const api = { getSnapshot: vi.fn().mockImplementation(async () => { await local.saveTransaction(unsent); return { snapshot: remote, dataGeneration: 0 } }) }
+      const repository = repositoryFor(local, api)
+
+      await repository.seedIfEmpty(cached)
+
+      await vi.waitFor(() => expect(repository.getSyncStatus()).toBe('NEEDS_DECISION'))
+      expect(local.snapshot.transactions.some((item) => item.id === unsent.id)).toBe(true)
+    })
+
+    it('asks before sending unsent changes when the server copy differs, and sends nothing until the user chooses', async () => {
+      const { api, local, repository } = await unsentDivergence()
+
+      expect(await repository.getSyncConflict()).toEqual({ localIsSample: true, explanation: expect.stringMatching(/1 unsynced change/), unsentChanges: 1 })
+      expect(api.saveTransaction).not.toHaveBeenCalled()
+      expect(local.pending).toHaveLength(1)
+    })
+
+    it('sends the unsynced changes on top of the server copy when the user chooses to send them', async () => {
+      const { api, local, remote, unsent, repository } = await unsentDivergence()
+
+      await repository.resolveSyncConflict('SEND')
+
+      expect(api.saveTransaction).toHaveBeenCalledWith(unsent)
+      await vi.waitFor(() => expect(repository.getSyncStatus()).toBe('SYNCED'))
+      expect(local.pending).toHaveLength(0)
+      // The server copy (with the other device's change and the sent transaction) now wins locally.
+      expect(local.snapshot.period).toEqual(remote.period)
+      expect(local.snapshot.transactions.some((item) => item.id === unsent.id)).toBe(true)
+      expect(api.replaceSnapshot).not.toHaveBeenCalled()
+    })
+
+    it('discards the unsynced changes and keeps the server copy when the user chooses the server', async () => {
+      const { api, local, remote, repository } = await unsentDivergence()
 
       await repository.resolveSyncConflict('SERVER')
 
       expect(repository.getSyncStatus()).toBe('SYNCED')
       expect(local.snapshot).toEqual(remote)
-      expect(await repository.getSyncConflict()).toBeNull()
+      expect(local.pending).toHaveLength(0)
+      expect(api.saveTransaction).not.toHaveBeenCalled()
     })
 
-    it("asks for a decision when both budgets differ, then uploads this device's copy and reaches SYNCED", async () => {
-      const { local: cached, remote } = divergedBudgets()
-      const local = new MemoryBudgetRepository(cached)
-      const api = {
-        getSnapshot: vi.fn().mockResolvedValue({ snapshot: remote, dataGeneration: 0 }),
-        replaceSnapshot: vi.fn().mockResolvedValue({ snapshot: cached }),
-      }
-      const repository = repositoryFor(local, api)
-
-      await repository.seedIfEmpty(cached)
-      await vi.waitFor(() => expect(repository.getSyncStatus()).toBe('NEEDS_DECISION'))
+    it("replaces the server with this device's copy when the user chooses the device", async () => {
+      const { api, local, repository } = await unsentDivergence()
+      const deviceCopy = local.snapshot
 
       await repository.resolveSyncConflict('DEVICE')
 
-      expect(api.replaceSnapshot).toHaveBeenCalledWith(cached)
+      expect(api.replaceSnapshot).toHaveBeenCalledWith(deviceCopy)
       expect(repository.getSyncStatus()).toBe('SYNCED')
       expect(await repository.getSyncConflict()).toBeNull()
     })
 
     it('keeps the decision after a reload, because the next load re-checks the server', async () => {
-      const { local: cached, remote } = divergedBudgets()
-      const local = new MemoryBudgetRepository(cached)
-      const api = { getSnapshot: vi.fn().mockResolvedValue({ snapshot: remote, dataGeneration: 0 }) }
-      await repositoryFor(local, api).seedIfEmpty(cached)
+      const { api, local, cached, repository } = await unsentDivergence()
+      void repository
 
       const reloaded = repositoryFor(local, api)
       await reloaded.seedIfEmpty(cached)
@@ -337,14 +395,10 @@ describe('ApiBudgetRepository background synchronization', () => {
     })
 
     it('keeps the decision visible while the server cannot be reached', async () => {
-      const { local: cached, remote } = divergedBudgets()
-      const local = new MemoryBudgetRepository(cached)
-      const api = { getSnapshot: vi.fn().mockResolvedValueOnce({ snapshot: remote, dataGeneration: 0 }).mockRejectedValue(new TypeError('offline')) }
-      const repository = repositoryFor(local, api)
+      const { api, repository } = await unsentDivergence()
+      api.getSnapshot.mockRejectedValue(new TypeError('offline'))
 
-      await repository.seedIfEmpty(cached)
-      await vi.waitFor(() => expect(repository.getSyncStatus()).toBe('NEEDS_DECISION'))
-      await repository.seedIfEmpty(local.snapshot)
+      await repository.seedIfEmpty((await repository.getSnapshot()))
       await settle()
 
       expect(repository.getSyncStatus()).toBe('NEEDS_DECISION')
@@ -391,7 +445,7 @@ describe('ApiBudgetRepository background synchronization', () => {
 
       await repository.seedIfEmpty(emptySnapshot)
       await vi.waitFor(() => expect(repository.getSyncStatus()).toBe('NEEDS_DECISION'))
-      expect(await repository.getSyncConflict()).toEqual({ localIsSample: false, explanation: expect.stringMatching(/unsent changes/) })
+      expect(await repository.getSyncConflict()).toEqual({ localIsSample: false, explanation: expect.stringMatching(/unsent changes/), unsentChanges: 1 })
 
       await repository.resolveSyncConflict('SERVER')
 
@@ -450,7 +504,7 @@ describe('ApiBudgetRepository background synchronization', () => {
 
       await repository.saveTransaction({ ...cached.transactions[0]!, id: 'rejected', description: 'Rejected' })
       await vi.waitFor(() => expect(repository.getSyncStatus()).toBe('NEEDS_DECISION'))
-      expect(await repository.getSyncConflict()).toEqual({ localIsSample: true, explanation: expect.stringMatching(/rejected a change/) })
+      expect(await repository.getSyncConflict()).toEqual({ localIsSample: true, explanation: expect.stringMatching(/rejected a change/), unsentChanges: 0 })
 
       await repository.resolveSyncConflict('SERVER')
 
@@ -480,36 +534,13 @@ describe('ApiBudgetRepository background synchronization', () => {
       expect(local.pending).toHaveLength(0)
     })
 
-    it('never reports Synced when unsent changes are sent but the server then differs from this device', async () => {
-      const cached = createSampleSnapshot(today)
-      const tx: Transaction = { ...cached.transactions[0]!, id: 'unsent-diverged', description: 'Unsent' }
-      const remote = { ...cached, period: { ...cached.period!, totalAmount: cached.period!.totalAmount + 100 } }
-      const local = new MemoryBudgetRepository(cached)
-      await local.saveTransaction(tx)
-      const api = {
-        getSnapshot: vi.fn().mockResolvedValueOnce({ snapshot: cached, dataGeneration: 0 }).mockResolvedValue({ snapshot: remote, dataGeneration: 0 }),
-        saveTransaction: vi.fn().mockResolvedValue(undefined),
-      }
-      const repository = repositoryFor(local, api)
-      const statuses: string[] = []
-      repository.subscribeSyncStatus((status) => statuses.push(status))
-
-      await repository.seedIfEmpty(cached)
-
-      await vi.waitFor(() => expect(repository.getSyncStatus()).toBe('NEEDS_DECISION'))
-      expect(api.saveTransaction).toHaveBeenCalledTimes(1)
-      expect(statuses).not.toContain('SYNCED')
-      expect(await repository.getSyncConflict()).toEqual({ localIsSample: true, explanation: expect.stringMatching(/budget period/) })
-    })
-
-    it('reaches Synced after unsent changes are sent when the server matches this device afterwards', async () => {
+    it('reaches Synced after unsent changes are sent when the server already matches this device', async () => {
       const cached = createSampleSnapshot(today)
       const tx: Transaction = { ...cached.transactions[0]!, id: 'unsent-matched', description: 'Unsent' }
-      const afterSend = { ...cached, transactions: [...cached.transactions, tx] }
       const local = new MemoryBudgetRepository(cached)
       await local.saveTransaction(tx)
       const api = {
-        getSnapshot: vi.fn().mockResolvedValueOnce({ snapshot: cached, dataGeneration: 0 }).mockResolvedValue({ snapshot: afterSend, dataGeneration: 0 }),
+        getSnapshot: vi.fn().mockResolvedValue({ snapshot: local.snapshot, dataGeneration: 0 }),
         saveTransaction: vi.fn().mockResolvedValue(undefined),
       }
       const repository = repositoryFor(local, api)
@@ -520,7 +551,7 @@ describe('ApiBudgetRepository background synchronization', () => {
       expect(api.saveTransaction).toHaveBeenCalledTimes(1)
     })
 
-    it('detects another device diverging on a save without waiting for a reload', async () => {
+    it('takes the server copy after a save when another device changed the budget meanwhile', async () => {
       const cached = createSampleSnapshot(today)
       const remote = { ...cached, period: { ...cached.period!, totalAmount: cached.period!.totalAmount + 100 } }
       const local = new MemoryBudgetRepository(cached)
@@ -533,13 +564,13 @@ describe('ApiBudgetRepository background synchronization', () => {
       await vi.waitFor(() => expect(repository.getSyncStatus()).toBe('SYNCED'))
 
       api.getSnapshot.mockResolvedValue({ snapshot: remote, dataGeneration: 0 })
-      const statuses: string[] = []
-      repository.subscribeSyncStatus((status) => statuses.push(status))
-      statuses.length = 0
+      const refreshed = vi.fn()
+      repository.subscribeAccountDataChanges(refreshed)
       await repository.saveTransaction({ ...cached.transactions[0]!, id: 'late-diverged', description: 'Late' })
 
-      await vi.waitFor(() => expect(repository.getSyncStatus()).toBe('NEEDS_DECISION'))
-      expect(statuses).not.toContain('SYNCED')
+      await vi.waitFor(() => expect(refreshed).toHaveBeenCalled())
+      expect(repository.getSyncStatus()).toBe('SYNCED')
+      expect(local.snapshot).toEqual(remote)
     })
 
     it('re-checks the server and adopts a new generation automatically when a change is refused for a generation mismatch', async () => {
