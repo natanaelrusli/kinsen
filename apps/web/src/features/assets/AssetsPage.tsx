@@ -11,6 +11,9 @@ import { PageSkeleton } from '../../shared/components/PageSkeleton'
 import { AssetForm, AssetValuationForm, TransferForm } from './AssetForms'
 import { ArchivedAccountsSection } from './ArchivedAccountsSection'
 import { AssetBreakdowns } from './AssetBreakdowns'
+import { AssetInsightsSection } from './AssetInsightsSection'
+import { averageMonthlySpending, buildAssetInsights } from './asset-insights'
+import { useBudgetStore } from '../../shared/state/budget-store'
 import { AssetHistorySection } from './AssetHistorySection'
 import { AssetHoldingsSection } from './AssetHoldingsSection'
 import { AssetLiabilitiesSection } from './AssetLiabilitiesSection'
@@ -45,6 +48,7 @@ export function AssetsPage() {
   const [pickerOpen, setPickerOpen] = useState(false)
   const [transferOpen, setTransferOpen] = useState(false)
   const [pageError, setPageError] = useState<string | null>(null)
+  const transactions = useBudgetStore((state) => state.snapshot?.transactions)
   const position = useMemo(() => calculateFinancialPosition(data, today), [data, today])
   const values = useMemo(() => deriveAssetValues(data, today), [data, today])
   const activeAssets = useMemo(() => data.assets.filter((asset) => !asset.archivedAt), [data.assets])
@@ -52,6 +56,7 @@ export function AssetsPage() {
   const cashAssets = useMemo(() => activeAssets.filter((asset) => asset.balanceMode === 'LEDGER'), [activeAssets])
   const assetBalances = useMemo(() => Object.fromEntries(cashAssets.map((asset) => [asset.id, values.get(asset.id) ?? 0])), [cashAssets, values])
   const currentValuations = useMemo(() => latestValuations(data, today), [data, today])
+  const insights = useMemo(() => buildAssetInsights({ data, position, values, today, monthlySpending: transactions ? averageMonthlySpending(transactions, today) : null }), [data, position, values, today, transactions])
   const valuationDialogAsset = valuationAsset ?? (pickerOpen ? valuationAssets[0] ?? null : null)
 
   async function saveAsset(asset: AssetAccount, openingRecord?: { entry: AssetEntry } | { valuation: AssetValuation }) {
@@ -72,6 +77,7 @@ export function AssetsPage() {
     <p className="asset-local-note">Saved locally on this device · manual estimates and opt-in automatic gold prices</p>
     {(pageError || error) && <p className="inline-alert" role="alert"><Icon name="warning" size={17} />{pageError ?? error}</p>}
     <AssetPositionSummary position={position} hasLiabilities={data.liabilities.some(liability => !liability.archivedAt)} />
+    <AssetInsightsSection insights={insights} />
     <AssetHistorySection data={data} today={today} />
     <AssetBreakdowns position={position} />
     <AssetHoldingsSection

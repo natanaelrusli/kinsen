@@ -2,7 +2,8 @@ import { Button } from '@astryxdesign/core/Button'
 import { Stack } from '@astryxdesign/core/Stack'
 import { useEffect, useState } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { createSampleSnapshot } from '@kinsen/budget-domain'
+import { createSampleSnapshot, type AssetAccount, type AssetValuation } from '@kinsen/budget-domain'
+import { addDays } from '@kinsen/budget-domain/date-only'
 import { BudgetUseCases } from '../application/use-cases/budget-use-cases'
 import { budgetRepository } from '../infrastructure/repositories/dexie-budget-repository'
 import { budgetRepository as syncBudgetRepository } from '../infrastructure/repositories/api-budget-repository'
@@ -36,6 +37,8 @@ const initialPath = electricityTrackerE2E
     ? '/settings'
     : search.get('budget-form-e2e') === '1'
       ? '/budget'
+      : search.get('assets-seed-e2e') === '1'
+        ? '/assets'
       : search.get('dashboard-e2e') === '1'
         ? '/'
         : search.get('calendar-e2e') === '1'
@@ -43,6 +46,23 @@ const initialPath = electricityTrackerE2E
           : '/assets'
 const budgetUseCases = new BudgetUseCases(budgetRepository)
 let initialization: Promise<void> | null = null
+
+/** Several accounts with months of history, so the assets charts and insights have something to show. */
+async function seedAssets(): Promise<void> {
+  const ago = (days: number) => addDays(today, -days)
+  const asset = (id: string, name: string, type: AssetAccount['type'], institution: string, purpose: AssetAccount['purpose'], balanceMode: AssetAccount['balanceMode'], createdDays: number): AssetAccount => ({ id, name, type, institution, purpose, nativeCurrency: 'IDR', balanceMode, createdAt: ago(createdDays) })
+  const valuation = (id: string, assetId: string, days: number, valueIdr: number): AssetValuation => ({ id, assetId, asOfDate: ago(days), nativeAmountMinor: valueIdr, nativeCurrency: 'IDR', exchangeRate: '1', rateDate: ago(days), valueIdr, source: 'MANUAL', recordedAt: 1_000 + days })
+  const store = useAssetStore.getState()
+  const entry = (id: string, assetId: string, days: number, kind: 'OPENING_BALANCE' | 'CREDIT' | 'DEBIT', amountMinor: number) => ({ id, assetId, date: ago(days), kind, amountMinor })
+  await store.runMutation((uc) => uc.createAsset(asset('a-bca', 'BCA Checking', 'BANK_ACCOUNT', 'BCA', 'DAILY_CASH', 'LEDGER', 100), { entry: entry('e-bca-0', 'a-bca', 100, 'OPENING_BALANCE', 8_000_000) }))
+  await store.runMutation((uc) => uc.createAsset(asset('a-jago', 'Jago Savings', 'BANK_ACCOUNT', 'Jago', 'PROTECTED_SAVINGS', 'LEDGER', 100), { entry: entry('e-jago-0', 'a-jago', 100, 'OPENING_BALANCE', 12_000_000) }))
+  await store.runMutation((uc) => uc.createAsset(asset('a-bibit', 'Bibit Reksadana', 'MUTUAL_FUND', 'Bibit', 'INVESTMENT', 'VALUATION', 90), { valuation: valuation('v-bibit-0', 'a-bibit', 90, 20_000_000) }))
+  await store.runMutation((uc) => uc.createAsset(asset('a-gold', 'Antam Gold', 'GOLD', 'Pegadaian', 'INVESTMENT', 'VALUATION', 70), { valuation: valuation('v-gold-0', 'a-gold', 70, 15_000_000) }))
+  await store.runMutation((uc) => uc.createAsset(asset('a-etf', 'Stockbit ETF', 'STOCK_ETF', 'Stockbit', 'INVESTMENT', 'VALUATION', 40), { valuation: valuation('v-etf-0', 'a-etf', 40, 9_000_000) }))
+  for (const v of [valuation('v-bibit-1', 'a-bibit', 60, 21_500_000), valuation('v-bibit-2', 'a-bibit', 45, 21_000_000), valuation('v-gold-1', 'a-gold', 20, 16_200_000), valuation('v-etf-1', 'a-etf', 10, 9_700_000)]) await store.runMutation((uc) => uc.saveValuation(v))
+  await store.runMutation((uc) => uc.saveActivity(entry('e-jago-1', 'a-jago', 45, 'CREDIT', 3_000_000)))
+  await store.runMutation((uc) => uc.saveActivity(entry('e-bca-1', 'a-bca', 12, 'CREDIT', 2_500_000)))
+}
 
 function initializeHarness(): Promise<void> {
   if (!initialization) {
@@ -91,6 +111,7 @@ function initializeHarness(): Promise<void> {
         },
       })
       await useAssetStore.getState().initialize()
+      if (search.get('assets-seed-e2e') === '1' && !useAssetStore.getState().data.assets.length) await seedAssets()
       // Runs the real API sync against the seeded local copy, so a rejected sample import can reach the decision prompt.
       if (syncConflictE2E) void syncBudgetRepository.seedIfEmpty(createSampleSnapshot(today))
     })().finally(() => { initialization = null })

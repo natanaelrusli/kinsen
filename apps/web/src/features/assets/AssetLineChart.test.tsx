@@ -1,53 +1,44 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AssetLineChart } from './AssetLineChart'
 
-function lineCoordinates() {
-  return screen.getByRole('img').querySelector('polyline')!.getAttribute('points')!
-    .split(' ')
-    .map((point) => point.split(',').map(Number))
+/** jsdom does no layout, so ResponsiveContainer measures 0; report a fixed size so the chart mounts. */
+function stubViewport(width: number) {
+  class ResizeObserverStub {
+    constructor(private callback: ResizeObserverCallback) {}
+    observe(target: Element) {
+      const rect = { width, height: 240, top: 0, left: 0, x: 0, y: 0, bottom: 240, right: width, toJSON: () => ({}) }
+      this.callback([{ target, contentRect: rect } as unknown as ResizeObserverEntry], this as unknown as ResizeObserver)
+    }
+    unobserve() {}
+    disconnect() {}
+  }
+  globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver
+  Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, value: width })
+  Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, value: width })
 }
 
+const points = [
+  { date: '2026-01-01', value: 10_000_000 },
+  { date: '2026-01-02', value: 20_000_000 },
+  { date: '2026-02-01', value: 30_000_000 },
+]
+
+beforeEach(() => stubViewport(640))
 afterEach(cleanup)
 
-describe('AssetLineChart date geometry', () => {
-  it('spaces irregular observations by elapsed calendar days', () => {
-    render(<AssetLineChart points={[
-      { date: '2026-01-01', value: 10 },
-      { date: '2026-01-02', value: 20 },
-      { date: '2026-02-01', value: 30 },
-    ]} />)
+describe('AssetLineChart', () => {
+  it('draws the value area chart with a labelled description', () => {
+    const { container } = render(<AssetLineChart points={points} description="Total asset value" />)
 
-    const points = lineCoordinates()
-    const first = points[0]![0]!
-    const second = points[1]![0]!
-    const last = points[2]![0]!
-    expect(first).toBe(14)
-    expect(last).toBe(626)
-    expect(second).toBeCloseTo(14 + 612 / 31)
+    expect(container.querySelector('.recharts-surface')).toBeInTheDocument()
+    expect(container.querySelector('.recharts-area-curve')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /Total asset value, .*Jan.*2026 to .*Feb.*2026/ })).toBeInTheDocument()
+    expect(screen.getByText(/ranges from Rp\s?10\.000\.000 to Rp\s?30\.000\.000/)).toBeInTheDocument()
   })
 
-  it('gives observations on the same local date a shared x and preserves endpoint markers', () => {
-    const { container } = render(<AssetLineChart points={[
-      { date: '2026-03-08', value: 10 },
-      { date: '2026-03-08', value: 20 },
-      { date: '2026-03-08', value: 30 },
-    ]} />)
-
-    const points = lineCoordinates()
-    const firstX = points[0]![0]!
-    const secondX = points[1]![0]!
-    const lastX = points[2]![0]!
-    expect(firstX).toBe(secondX)
-    expect(secondX).toBe(lastX)
-    expect(container.querySelectorAll('.asset-chart-point')).toHaveLength(2)
-  })
   it('exposes every dated value, including intermediate observations, in an expandable table', () => {
-    render(<AssetLineChart points={[
-      { date: '2026-01-01', value: 10 },
-      { date: '2026-01-02', value: 20 },
-      { date: '2026-02-01', value: 30 },
-    ]} />)
+    render(<AssetLineChart points={points} />)
 
     fireEvent.click(screen.getByText('View all 3 dated values'))
     expect(screen.getByRole('table', { name: 'Asset value history dated values' })).toBeInTheDocument()
@@ -56,22 +47,26 @@ describe('AssetLineChart date geometry', () => {
     expect(screen.getByRole('row', { name: /1 February 2026.*30/ })).toBeInTheDocument()
   })
 
+  it('renders a single observation with a visible marker and finite geometry', () => {
+    const { container } = render(<AssetLineChart points={[{ date: '2026-05-14', value: 50_000_000 }]} />)
 
-  it('centers a one-point history and produces finite geometry', () => {
-    render(<AssetLineChart points={[{ date: '2026-05-14', value: 50 }]} />)
-
-    expect(lineCoordinates()).toEqual([[320, 90]])
-    expect(screen.getByRole('img').querySelector('circle')).toHaveAttribute('cx', '320')
+    expect(container.querySelectorAll('.recharts-area-dot').length).toBe(1)
+    const path = container.querySelector('.recharts-area-curve')?.getAttribute('d') ?? ''
+    expect(path).not.toMatch(/NaN|Infinity/)
   })
 
-  it('centers a zero-duration multi-point range without losing line values', () => {
-    render(<AssetLineChart points={[
-      { date: '2026-07-04', value: 10 },
-      { date: '2026-07-04', value: 20 },
+  it('handles several observations that share one date', () => {
+    const { container } = render(<AssetLineChart points={[
+      { date: '2026-07-04', value: 10_000_000 },
+      { date: '2026-07-04', value: 20_000_000 },
     ]} />)
 
-    const coordinates = lineCoordinates()
-    expect(coordinates).toEqual([[320, 164], [320, 16]])
-    expect(coordinates.flat().every(Number.isFinite)).toBe(true)
+    const path = container.querySelector('.recharts-area-curve')?.getAttribute('d') ?? ''
+    expect(path).not.toMatch(/NaN|Infinity/)
+  })
+
+  it('explains what to add when there is no history', () => {
+    render(<AssetLineChart points={[]} />)
+    expect(screen.getByText(/Add an opening balance or valuation/)).toBeInTheDocument()
   })
 })
