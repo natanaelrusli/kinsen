@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useFieldArray, useForm, type FieldPath } from 'react-hook-form'
+import { useFieldArray, useForm } from 'react-hook-form'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { z } from 'zod'
 import { createSampleSnapshot, type BudgetPeriod, type Category, type DateOnly } from '@kinsen/budget-domain'
@@ -16,7 +16,6 @@ import { PageSkeleton } from '../../shared/components/PageSkeleton'
 import { Grid } from '@astryxdesign/core/Grid'
 import { Stack } from '@astryxdesign/core/Stack'
 import { CategoryIcon, CategoryIconField } from '../../shared/components/CategoryIcon'
-import { FormWizard } from '../../shared/components/FormWizard'
 import { useBudgetStore } from '../../shared/state/budget-store'
 import { ConfirmationDialog } from '../../shared/components/ConfirmationDialog'
 
@@ -38,72 +37,29 @@ const categorySchema = z.object({
   defaultCadence: z.union([z.enum(['WEEKLY', 'MONTHLY', 'QUARTERLY', 'YEARLY']), z.literal('')]).optional(),
 })
 
-type BudgetAllocations = {
-  totalAmount: number
-  reserveAmount: number
-  flexibleAllocation: number
-  plannedAllocation: number
-}
-
-type CategoryAllocations = {
-  categories: Array<z.infer<typeof categorySchema>>
-  flexibleAllocation: number
-  plannedAllocation: number
-}
-
-function validateBudgetTotal(value: BudgetAllocations, context: z.RefinementCtx, errorField: 'totalAmount' | 'flexibleAllocation') {
-  if (value.totalAmount !== value.reserveAmount + value.flexibleAllocation + value.plannedAllocation) {
-    context.addIssue({ code: 'custom', path: [errorField], message: 'Total budget must equal reserve + flexible + planned allocations.' })
-  }
-}
-
 function validatePeriodDates(value: { startDate: string; endDate: string }, context: z.RefinementCtx) {
   if (value.endDate < value.startDate) context.addIssue({ code: 'custom', path: ['endDate'], message: 'End date must be on or after the start date.' })
 }
 
-function validateCategoryAllocations(value: CategoryAllocations, context: z.RefinementCtx) {
-  const totals = { FLEXIBLE: 0, PLANNED: 0 }
-  value.categories.forEach((category, index) => {
-    totals[category.bucket] += category.allocation
-    if (category.mode === 'DAILY' && category.bucket !== 'FLEXIBLE') context.addIssue({ code: 'custom', path: ['categories', index, 'bucket'], message: 'Daily categories belong in the flexible bucket.' })
-    if (category.mode === 'SCHEDULED' && category.bucket !== 'PLANNED') context.addIssue({ code: 'custom', path: ['categories', index, 'bucket'], message: 'Scheduled categories belong in the planned bucket.' })
-    if (category.mode !== 'SCHEDULED' && category.defaultCadence) context.addIssue({ code: 'custom', path: ['categories', index, 'defaultCadence'], message: 'Only scheduled categories can have a repeat default.' })
-  })
-  if (totals.FLEXIBLE !== value.flexibleAllocation) context.addIssue({ code: 'custom', path: ['flexibleAllocation'], message: `Flexible category allocations total ${formatIdr(totals.FLEXIBLE)}.` })
-  if (totals.PLANNED !== value.plannedAllocation) context.addIssue({ code: 'custom', path: ['plannedAllocation'], message: `Planned category allocations total ${formatIdr(totals.PLANNED)}.` })
+function assignedTotal(categories: Array<{ allocation: number }>): number {
+  return categories.reduce((sum, category) => sum + (Number(category.allocation) || 0), 0)
 }
-
-const periodStepSchema = z.object({
-  totalAmount: positiveAmountSchema,
-  reserveAmount: nonNegativeAmountSchema,
-  startDate: dateSchema,
-  endDate: dateSchema,
-}).superRefine(validatePeriodDates)
-
-const allocationFields = {
-  totalAmount: positiveAmountSchema,
-  reserveAmount: nonNegativeAmountSchema,
-  flexibleAllocation: nonNegativeAmountSchema,
-  plannedAllocation: nonNegativeAmountSchema,
-}
-
-const allocationStepSchema = z.object(allocationFields).superRefine((value, context) => validateBudgetTotal(value, context, 'flexibleAllocation'))
-
-const categoryStepSchema = z.object({
-  categories: z.array(categorySchema).min(1, 'Add at least one category.'),
-  flexibleAllocation: nonNegativeAmountSchema,
-  plannedAllocation: nonNegativeAmountSchema,
-}).superRefine(validateCategoryAllocations)
 
 const budgetSchema = z.object({
-  ...allocationFields,
+  totalAmount: positiveAmountSchema,
+  reserveAmount: nonNegativeAmountSchema,
   startDate: dateSchema,
   endDate: dateSchema,
   categories: z.array(categorySchema).min(1, 'Add at least one category.'),
 }).superRefine((value, context) => {
-  validateBudgetTotal(value, context, 'totalAmount')
   validatePeriodDates(value, context)
-  validateCategoryAllocations(value, context)
+  value.categories.forEach((category, index) => {
+    if (category.mode === 'DAILY' && category.bucket !== 'FLEXIBLE') context.addIssue({ code: 'custom', path: ['categories', index, 'bucket'], message: 'Daily categories belong in the flexible bucket.' })
+    if (category.mode === 'SCHEDULED' && category.bucket !== 'PLANNED') context.addIssue({ code: 'custom', path: ['categories', index, 'bucket'], message: 'Scheduled categories belong in the planned bucket.' })
+    if (category.mode !== 'SCHEDULED' && category.defaultCadence) context.addIssue({ code: 'custom', path: ['categories', index, 'defaultCadence'], message: 'Only scheduled categories can have a repeat default.' })
+  })
+  const left = value.totalAmount - value.reserveAmount - assignedTotal(value.categories)
+  if (left !== 0) context.addIssue({ code: 'custom', path: ['totalAmount'], message: left > 0 ? `${formatIdr(left)} is still unassigned. Give it to a category or lower the total.` : `Categories are ${formatIdr(-left)} over the total. Lower a category or raise the total.` })
 })
 
 type BudgetFormValues = z.infer<typeof budgetSchema>
@@ -119,13 +75,30 @@ function initialValues(period: BudgetPeriod, categories: Category[]): BudgetForm
   return {
     totalAmount: period.totalAmount,
     reserveAmount: period.reserveAmount,
-    flexibleAllocation: period.flexibleAllocation,
-    plannedAllocation: period.plannedAllocation,
     startDate: period.startDate,
     endDate: period.endDate,
     categories: categories.map((category) => ({ ...category, icon: category.icon ?? '', defaultCadence: category.defaultCadence ?? '' })),
   }
 }
+
+const pad = (value: number) => String(value).padStart(2, '0')
+
+/** First and last day of the calendar month `offset` months from `today`. */
+function monthRange(today: string, offset: number): { startDate: string; endDate: string } {
+  const [year = 1970, month = 1] = today.split('-').map(Number)
+  const first = new Date(Date.UTC(year, month - 1 + offset, 1))
+  const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0))
+  const format = (date: Date) => `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`
+  return { startDate: format(first), endDate: format(last) }
+}
+
+const typeOptions = [
+  { value: 'DAILY', label: 'Daily spending' },
+  { value: 'PERIOD', label: 'Spending this period' },
+  { value: 'SCHEDULED', label: 'Bills & scheduled' },
+]
+
+const typeLabel = { DAILY: 'Daily spending', PERIOD: 'Spending this period', SCHEDULED: 'Bills & scheduled' } as const
 
 export function BudgetPage() {
   const status = useBudgetStore((state) => state.status)
@@ -135,15 +108,16 @@ export function BudgetPage() {
   const saving = useBudgetStore((state) => state.saving)
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
-  // ?add=scheduled (from the subscription form) opens Categories with a new scheduled row.
+  // ?add=scheduled (from the subscription form) opens a new scheduled row.
   const [addScheduledOnLoad] = useState(() => searchParams.get('add') === 'scheduled')
   const pendingScheduledRow = useRef(addScheduledOnLoad)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [categoryToRemove, setCategoryToRemove] = useState<{ index: number; name: string } | null>(null)
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
   const fallback = useMemo(() => createSampleSnapshot(localToday()), [])
   const currentPeriod = snapshot?.period ?? fallback.period!
   const currentCategories = snapshot?.categories.length ? snapshot.categories : fallback.categories
-  const { control, handleSubmit, reset, setValue, watch, getValues, setError, clearErrors, formState: { errors } } = useForm<BudgetFormValues>({
+  const { control, handleSubmit, reset, setValue, watch, formState: { errors } } = useForm<BudgetFormValues>({
     resolver: zodResolver(budgetSchema),
     defaultValues: initialValues(currentPeriod, currentCategories),
   })
@@ -154,46 +128,58 @@ export function BudgetPage() {
     ...(snapshot?.plannedExpenses.map((expense) => expense.categoryId) ?? []),
   ]), [snapshot])
 
+  const total = Number(values.totalAmount) || 0
+  const reserve = Number(values.reserveAmount) || 0
+  const assigned = assignedTotal(values.categories ?? [])
+  const left = total - reserve - assigned
+  const assignedShare = total > 0 ? Math.min(100, (assigned + reserve) / total * 100) : 0
+  const reserveShare = total > 0 ? Math.min(100, reserve / total * 100) : 0
+
+  function addCategory(scheduled: boolean) {
+    const id = newId('category')
+    append({ id, name: '', mode: scheduled ? 'SCHEDULED' : 'PERIOD', bucket: scheduled ? 'PLANNED' : 'FLEXIBLE', allocation: 0, color: palette[fields.length % palette.length] ?? '#6C9A8B', icon: '', defaultCadence: '' })
+    setExpanded((current) => new Set(current).add(id))
+  }
+
   useEffect(() => {
     if (!snapshot?.period) return
     reset(initialValues(snapshot.period, snapshot.categories))
     if (!pendingScheduledRow.current) return
     pendingScheduledRow.current = false
-    append({ id: newId('category'), name: '', mode: 'SCHEDULED', bucket: 'PLANNED', allocation: 0, color: palette[snapshot.categories.length % palette.length] ?? '#6C9A8B' })
+    addCategory(true)
     setSearchParams((params) => { params.delete('add'); return params }, { replace: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [snapshot, reset, append, setSearchParams])
-  function validateBudgetStep(stepIndex: number, fields: readonly string[]): boolean {
-    const form = getValues()
-    const stepValues = stepIndex === 0
-      ? { totalAmount: form.totalAmount, reserveAmount: form.reserveAmount, startDate: form.startDate, endDate: form.endDate }
-      : stepIndex === 1
-        ? { totalAmount: form.totalAmount, reserveAmount: form.reserveAmount, flexibleAllocation: form.flexibleAllocation, plannedAllocation: form.plannedAllocation }
-        : { categories: form.categories, flexibleAllocation: form.flexibleAllocation, plannedAllocation: form.plannedAllocation }
-    const schema = stepIndex === 0 ? periodStepSchema : stepIndex === 1 ? allocationStepSchema : categoryStepSchema
-    clearErrors(fields as FieldPath<BudgetFormValues>[])
-    const result = schema.safeParse(stepValues)
-    if (result.success) return true
-    for (const issue of result.error.issues) {
-      const path = issue.path.join('.') as FieldPath<BudgetFormValues>
-      if (path) setError(path, { type: 'validate', message: issue.message })
-    }
-    return false
+
+  /** Puts the unassigned (or over-assigned) amount on the biggest flexible category so the plan adds up. */
+  const balanceTarget = useMemo(() => {
+    const rows = (values.categories ?? []).map((category, index) => ({ category, index }))
+    const flexible = rows.filter(({ category }) => category.bucket === 'FLEXIBLE')
+    const pool = flexible.length ? flexible : rows
+    return pool.reduce<{ category: (typeof rows)[number]['category']; index: number } | null>((best, row) => (!best || (Number(row.category.allocation) || 0) > (Number(best.category.allocation) || 0) ? row : best), null)
+  }, [values.categories])
+  const canBalance = left !== 0 && balanceTarget !== null && (Number(balanceTarget.category.allocation) || 0) + left >= 0
+
+  function balance() {
+    if (!balanceTarget) return
+    setValue(`categories.${balanceTarget.index}.allocation`, (Number(balanceTarget.category.allocation) || 0) + left, { shouldDirty: true, shouldValidate: true })
   }
 
   const onSubmit = handleSubmit(async (form) => {
     setSubmitError(null)
+    const categories = form.categories.map(categoryFromForm)
     const nextPeriod: BudgetPeriod = {
       id: snapshot?.period?.id ?? newId('budget'),
       totalAmount: form.totalAmount,
       reserveAmount: form.reserveAmount,
-      flexibleAllocation: form.flexibleAllocation,
-      plannedAllocation: form.plannedAllocation,
+      flexibleAllocation: categories.filter((category) => category.bucket === 'FLEXIBLE').reduce((sum, category) => sum + category.allocation, 0),
+      plannedAllocation: categories.filter((category) => category.bucket === 'PLANNED').reduce((sum, category) => sum + category.allocation, 0),
       startDate: form.startDate as DateOnly,
       endDate: form.endDate as DateOnly,
       isSample: false,
     }
     try {
-      await runMutation((useCases) => useCases.saveBudget(nextPeriod, form.categories.map(categoryFromForm)))
+      await runMutation((useCases) => useCases.saveBudget(nextPeriod, categories))
       navigate('/')
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : 'Budget could not be saved.')
@@ -203,113 +189,98 @@ export function BudgetPage() {
   if (status === 'loading') return <PageSkeleton variant="form" label="Loading your budget" />
   if (status === 'error' || !snapshot) return <LoadErrorState onRetry={() => void initialize()} />
   const dateRange = `${formatDate(currentPeriod.startDate)} — ${formatDate(currentPeriod.endDate)}`
+  const balanced = left === 0 && total > 0
   const categoryErrors = [
-    errors.flexibleAllocation?.message,
-    errors.plannedAllocation?.message,
     ...fields.flatMap((_, index) => {
       const item = errors.categories?.[index]
       const message = item?.name?.message ?? item?.allocation?.message ?? item?.bucket?.message ?? item?.mode?.message ?? item?.defaultCadence?.message
       return message ? [message] : []
     }),
+    typeof errors.categories?.message === 'string' ? errors.categories.message : undefined,
   ].filter((message): message is string => typeof message === 'string')
+  const balanceMessage = errors.totalAmount?.message
   return (
     <Stack as="section" className="budget-page" gap={0}>
       <PageHeader eyebrow="YOUR PLAN" title="Budget settings" description={snapshot?.period?.isSample ? 'A starter plan is ready. Shape it around the money you actually have.' : `Set the limits that keep this period safe. Current period: ${dateRange}.`} />
       {snapshot?.period?.isSample && <aside className="sample-note"><span className="sample-note-mark" aria-hidden="true">i</span><p><strong>Starter budget</strong> — these amounts are examples. Save your own plan to make it yours.</p></aside>}
-      <FormWizard
-        className="budget-form"
-        initialStep={addScheduledOnLoad ? 2 : 0}
-        steps={[
-          {
-            label: 'Period',
-            fields: ['totalAmount', 'reserveAmount', 'startDate', 'endDate'],
-            content: <section className="form-section" aria-labelledby="budget-period-title">
-              <Stack className="section-title-row" direction="vertical" gap={1}>
-                <p className="eyebrow">01 / PERIOD</p>
-                <h2 id="budget-period-title">Set your budget period</h2>
-                <p>Use local calendar dates. Both the start and end day are included.</p>
-              </Stack>
-              <Grid className="budget-form-grid" columns={{ minWidth: 220, max: 2 }} gap={3}>
-                <CurrencyAmountField control={control} name="totalAmount" label="Total budget" prefix="Rp" className="field" />
-                <CurrencyAmountField control={control} name="reserveAmount" label="Protected reserve" prefix="Rp" description="Held back from daily spending." className="field" />
-                <AstryxDateField control={control} name="startDate" label="Start date" className="field" />
-                <AstryxDateField control={control} name="endDate" label="End date" className="field" />
-              </Grid>
-            </section>,
-          },
-          {
-            label: 'Allocations',
-            fields: ['totalAmount', 'reserveAmount', 'flexibleAllocation', 'plannedAllocation'],
-            content: <section className="form-section" aria-labelledby="budget-allocations-title">
-              <Stack className="section-title-row" direction="vertical" gap={1}>
-                <p className="eyebrow">02 / ALLOCATIONS</p>
-                <h2 id="budget-allocations-title">Give every rupiah a place</h2>
-                <p>Flexible and planned amounts plus your reserve must add up to the total.</p>
-              </Stack>
-              <Grid className="allocation-grid" columns={{ minWidth: 220, max: 2 }} gap={3}>
-                <CurrencyAmountField control={control} name="flexibleAllocation" label="Flexible allocation" prefix="Rp" description="Day-to-day and period spending." className="field" />
-                <CurrencyAmountField control={control} name="plannedAllocation" label="Planned allocation" prefix="Rp" description="Bills and future commitments." className="field" />
-              </Grid>
-              <Grid className="allocation-equation" columns={{ minWidth: 120, max: 4 }} gap={2} role="status">
-                <Stack className="allocation-equation-item" direction="vertical" gap={1}><span>Protected reserve</span><strong>{formatIdr(Number(values.reserveAmount) || 0)}</strong></Stack>
-                <Stack className="allocation-equation-item" direction="vertical" gap={1}><span>Flexible</span><strong>{formatIdr(Number(values.flexibleAllocation) || 0)}</strong></Stack>
-                <Stack className="allocation-equation-item" direction="vertical" gap={1}><span>Planned</span><strong>{formatIdr(Number(values.plannedAllocation) || 0)}</strong></Stack>
-                <Stack className="allocation-equation-item allocation-equation-total" direction="vertical" gap={1}><span>Budget total</span><strong>{formatIdr(Number(values.totalAmount) || 0)}</strong></Stack>
-              </Grid>
-              <Stack className="budget-save-bar" direction="vertical" gap={1}>
-                <strong>Keep reserve protected</strong>
-                <span>Safe to spend recalculates from actuals and commitments.</span>
-              </Stack>
-            </section>,
-          },
-          {
-            label: 'Categories',
-            fields: ['categories', 'flexibleAllocation', 'plannedAllocation'],
-            content: <section className="form-section" aria-labelledby="budget-categories-title">
-              <Stack className="section-title-row" direction="horizontal" align="end" justify="between" gap={3}>
-                <Stack direction="vertical" gap={1}>
-                  <p className="eyebrow">03 / CATEGORIES</p>
-                  <h2 id="budget-categories-title">Plan your buckets</h2>
-                  <p>Category amounts must add up to their bucket. Daily categories are flexible; scheduled categories are planned.</p>
-                </Stack>
-                <Button className="button button-secondary" label="Add category" variant="secondary" type="button" icon={<Icon name="plus" size={17} />} onClick={() => append({ id: newId('category'), name: '', mode: 'PERIOD', bucket: 'FLEXIBLE', allocation: 0, color: palette[fields.length % palette.length] ?? '#6C9A8B', icon: '' })} />
-              </Stack>
-              <Grid className="category-editor-list" columns={{ minWidth: 320, max: 2 }} gap={3}>
-                {fields.map((field, index) => {
-                  const used = referenceIds.has(field.id)
-                  return (
-                    <article className="category-editor" key={field.fieldKey}>
-                      <Stack className="category-editor-top" direction="horizontal" align="center" gap={2}>
-                        <CategoryIcon icon={values.categories?.[index]?.icon} color={values.categories?.[index]?.color ?? field.color} />
-                        <AstryxTextField control={control} name={`categories.${index}.name`} label="Category name" isLabelHidden maxLength={40} className="field category-name-field" />
-                        <Button className="icon-button danger-icon" label={`Remove ${values.categories?.[index]?.name || 'category'}`} isIconOnly icon={<Icon name="trash" size={17} />} variant="destructive" type="button" isDisabled={used || fields.length === 1} tooltip={used ? 'This category has saved activity and cannot be removed.' : 'Remove category'} onClick={() => setCategoryToRemove({ index, name: values.categories?.[index]?.name || 'category' })} />
-                      </Stack>
-                      <Grid className="category-settings-grid" columns={{ minWidth: 160, max: 2 }} gap={2}>
-                        <AstryxSelectField control={control} name={`categories.${index}.mode`} label="Mode" options={[{ value: 'DAILY', label: 'Daily' }, { value: 'PERIOD', label: 'Period' }, { value: 'SCHEDULED', label: 'Scheduled' }]} onValueChange={(value) => { if (value === 'DAILY') setValue(`categories.${index}.bucket`, 'FLEXIBLE'); if (value === 'SCHEDULED') setValue(`categories.${index}.bucket`, 'PLANNED'); if (value !== 'SCHEDULED') setValue(`categories.${index}.defaultCadence`, '') }} className="field" />
-                        <AstryxSelectField control={control} name={`categories.${index}.bucket`} label="Bucket" options={[{ value: 'FLEXIBLE', label: 'Flexible' }, { value: 'PLANNED', label: 'Planned' }]} className="field" />
-                        <CurrencyAmountField control={control} name={`categories.${index}.allocation`} label="Allocation" prefix="Rp" className="field" />
-                        <AstryxColorField control={control} name={`categories.${index}.color`} label="Color" className="field" />
-                        <CategoryIconField control={control} name={`categories.${index}.icon`} />
-                        {values.categories?.[index]?.mode === 'SCHEDULED' && <AstryxSelectField control={control} name={`categories.${index}.defaultCadence`} label="Default repeat" options={[{ value: '', label: 'No default' }, { value: 'WEEKLY', label: 'Weekly' }, { value: 'MONTHLY', label: 'Monthly' }, { value: 'QUARTERLY', label: 'Quarterly' }, { value: 'YEARLY', label: 'Yearly' }]} className="field default-cadence-field" />}
-                      </Grid>
-                    </article>
-                  )
-                })}
-              </Grid>
-              {categoryErrors.length > 0 && <p className="form-error" role="alert">{categoryErrors.join(' ')}</p>}
-              {submitError && <p className="form-error" role="alert">{submitError}</p>}
-            </section>,
-          },
-        ]}
-        validateStep={validateBudgetStep}
-        onSubmit={onSubmit}
-        submitLabel="Save budget"
-        isSaving={saving}
-      />
+      <form className="budget-form budget-simple" onSubmit={onSubmit} noValidate>
+        <section className="form-section" aria-labelledby="budget-period-title">
+          <Stack className="section-title-row" direction="horizontal" align="end" justify="between" gap={3}>
+            <Stack direction="vertical" gap={1}>
+              <p className="eyebrow">1 · YOUR MONEY</p>
+              <h2 id="budget-period-title">How much, and for when?</h2>
+              <p>Both the start and end day are included.</p>
+            </Stack>
+            <Stack className="period-presets" direction="horizontal" gap={2}>
+              <Button label="This month" variant="secondary" size="sm" type="button" onClick={() => { const range = monthRange(localToday(), 0); setValue('startDate', range.startDate, { shouldDirty: true, shouldValidate: true }); setValue('endDate', range.endDate, { shouldDirty: true, shouldValidate: true }) }} />
+              <Button label="Next month" variant="secondary" size="sm" type="button" onClick={() => { const range = monthRange(localToday(), 1); setValue('startDate', range.startDate, { shouldDirty: true, shouldValidate: true }); setValue('endDate', range.endDate, { shouldDirty: true, shouldValidate: true }) }} />
+            </Stack>
+          </Stack>
+          <Grid className="budget-form-grid" columns={{ minWidth: 220, max: 2 }} gap={3}>
+            <CurrencyAmountField control={control} name="totalAmount" label="Total budget" prefix="Rp" className="field" />
+            <CurrencyAmountField control={control} name="reserveAmount" label="Protected reserve" prefix="Rp" description="Kept aside — never counted as spendable." className="field" />
+            <AstryxDateField control={control} name="startDate" label="Start date" className="field" />
+            <AstryxDateField control={control} name="endDate" label="End date" className="field" />
+          </Grid>
+        </section>
+
+        <section className="form-section" aria-labelledby="budget-categories-title">
+          <Stack className="section-title-row" direction="horizontal" align="end" justify="between" gap={3}>
+            <Stack direction="vertical" gap={1}>
+              <p className="eyebrow">2 · WHERE IT GOES</p>
+              <h2 id="budget-categories-title">Give each category an amount</h2>
+              <p>Everything left after your reserve should be assigned.</p>
+            </Stack>
+            <Button label="Add category" variant="secondary" type="button" icon={<Icon name="plus" size={17} />} onClick={() => addCategory(false)} />
+          </Stack>
+
+          <Stack className={`allocation-meter${balanced ? ' is-balanced' : left < 0 ? ' is-over' : ''}`} direction="vertical" gap={2} role="status" aria-live="polite">
+            <Stack direction="horizontal" align="center" justify="between" gap={3}>
+              <strong>{balanced ? 'Every rupiah has a place' : left > 0 ? `${formatIdr(left)} left to assign` : left < 0 ? `${formatIdr(-left)} over your total` : 'Enter your total budget'}</strong>
+              <span>{formatIdr(assigned)} of {formatIdr(Math.max(0, total - reserve))} assigned</span>
+            </Stack>
+            <span className="allocation-track" aria-hidden="true"><span className="allocation-track-reserve" style={{ width: `${reserveShare}%` }} /><span className="allocation-track-assigned" style={{ width: `${Math.max(0, assignedShare - reserveShare)}%` }} /></span>
+            {left !== 0 && total > 0 && canBalance && balanceTarget && <Button className="allocation-fix" label={left > 0 ? `Add ${formatIdr(left)} to ${balanceTarget.category.name || 'first category'}` : `Take ${formatIdr(-left)} from ${balanceTarget.category.name || 'first category'}`} variant="secondary" size="sm" type="button" onClick={balance} />}
+          </Stack>
+
+          <Stack className="category-rows" direction="vertical" gap={2}>
+            {fields.map((field, index) => {
+              const used = referenceIds.has(field.id)
+              const row = values.categories?.[index]
+              const open = expanded.has(field.id)
+              return (
+                <article className="category-row" key={field.fieldKey}>
+                  <Stack className="category-row-main" direction="horizontal" align="end" gap={2}>
+                    <span className="category-row-icon"><CategoryIcon icon={row?.icon} color={row?.color ?? field.color} /></span>
+                    <AstryxTextField control={control} name={`categories.${index}.name`} label="Category name" placeholder="Category name" maxLength={40} className="field category-name-field" />
+                    <CurrencyAmountField control={control} name={`categories.${index}.allocation`} label="Amount" prefix="Rp" className="field category-amount-field" />
+                    <Button className="category-row-toggle" label={open ? `Hide options for ${row?.name || 'category'}` : `More options for ${row?.name || 'category'}`} isIconOnly icon={<Icon name="chevron" size={17} />} variant="ghost" type="button" aria-expanded={open} onClick={() => setExpanded((current) => { const next = new Set(current); if (next.has(field.id)) next.delete(field.id); else next.add(field.id); return next })} />
+                    <Button className="icon-button danger-icon" label={`Remove ${row?.name || 'category'}`} isIconOnly icon={<Icon name="trash" size={17} />} variant="ghost" type="button" isDisabled={used || fields.length === 1} tooltip={used ? 'This category has saved activity and cannot be removed.' : 'Remove category'} onClick={() => setCategoryToRemove({ index, name: row?.name || 'category' })} />
+                  </Stack>
+                  <span className="category-row-type">{row ? typeLabel[row.mode] : ''}{row?.mode === 'PERIOD' ? ` · ${row.bucket === 'PLANNED' ? 'planned' : 'flexible'}` : ''}</span>
+                  {open && <Grid className="category-settings-grid" columns={{ minWidth: 160, max: 3 }} gap={2}>
+                    <AstryxSelectField control={control} name={`categories.${index}.mode`} label="Type" options={typeOptions} onValueChange={(value) => { if (value === 'DAILY') setValue(`categories.${index}.bucket`, 'FLEXIBLE'); if (value === 'SCHEDULED') setValue(`categories.${index}.bucket`, 'PLANNED'); if (value !== 'SCHEDULED') setValue(`categories.${index}.defaultCadence`, '') }} className="field" />
+                    {row?.mode === 'PERIOD' && <AstryxSelectField control={control} name={`categories.${index}.bucket`} label="Counts as" options={[{ value: 'FLEXIBLE', label: 'Flexible' }, { value: 'PLANNED', label: 'Planned' }]} className="field" />}
+                    {row?.mode === 'SCHEDULED' && <AstryxSelectField control={control} name={`categories.${index}.defaultCadence`} label="Default repeat" options={[{ value: '', label: 'No default' }, { value: 'WEEKLY', label: 'Weekly' }, { value: 'MONTHLY', label: 'Monthly' }, { value: 'QUARTERLY', label: 'Quarterly' }, { value: 'YEARLY', label: 'Yearly' }]} className="field default-cadence-field" />}
+                    <AstryxColorField control={control} name={`categories.${index}.color`} label="Color" className="field" />
+                    <CategoryIconField control={control} name={`categories.${index}.icon`} />
+                  </Grid>}
+                </article>
+              )
+            })}
+          </Stack>
+          {categoryErrors.length > 0 && <p className="form-error" role="alert">{categoryErrors.join(' ')}</p>}
+        </section>
+
+        <Stack className="budget-actions" direction="horizontal" align="center" justify="between" gap={3}>
+          <span className={`budget-actions-note${balanceMessage || submitError ? ' is-error' : ''}`} role={balanceMessage || submitError ? 'alert' : undefined}>{submitError ?? balanceMessage ?? (errors.endDate?.message || (balanced ? 'Ready to save.' : 'Assign the rest of your budget to save.'))}</span>
+          <Button label={saving ? 'Saving…' : 'Save budget'} variant="primary" className="button button-primary" type="submit" isDisabled={saving} />
+        </Stack>
+      </form>
       <ConfirmationDialog
         open={categoryToRemove !== null}
         title={categoryToRemove ? `Remove “${categoryToRemove.name}”?` : 'Remove category?'}
-        description="This removes the category from the budget form. Adjust category allocations to match the budget before saving."
+        description="This removes the category from the budget form. Its amount becomes unassigned until you give it to another category."
         confirmLabel="Remove category"
         onClose={() => setCategoryToRemove(null)}
         onConfirm={() => {
