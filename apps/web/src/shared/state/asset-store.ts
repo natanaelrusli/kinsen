@@ -2,12 +2,69 @@ import { create } from 'zustand'
 import { createGoldValuation, isAssetActiveOn, type AssetData, type GoldPriceResponse, type GoldPriceSource, type GoldProduct } from '@kinsen/budget-domain'
 import { AssetUseCases } from '../../application/use-cases/asset-use-cases'
 import { assetRepository, budgetRepository } from '../../infrastructure/repositories/dexie-budget-repository'
-import { BudgetApiClient } from '../../infrastructure/api/budget-api-client'
+import { BudgetApiClient, BudgetApiError } from '../../infrastructure/api/budget-api-client'
 import { localToday } from '../format/date'
 import { newId } from '../format/id'
 
 const assetUseCases = new AssetUseCases(assetRepository)
 const goldClient = new BudgetApiClient()
+const REV_KEY = 'kinsen-assets-revision'
+const DIRTY_KEY = 'kinsen-assets-dirty'
+const store = {
+  get: (key: string) => { try { return localStorage.getItem(key) } catch { return null } },
+  set: (key: string, value: string) => { try { localStorage.setItem(key, value) } catch { /* storage unavailable */ } },
+  remove: (key: string) => { try { localStorage.removeItem(key) } catch { /* storage unavailable */ } },
+}
+const isEmptyAssetData = (data: AssetData) => Object.values(data).every(list => list.length === 0)
+const mergeById = <T extends { id: string }>(server: T[], local: T[]): T[] => [...new Map([...server, ...local].map(item => [item.id, item])).values()]
+let syncing: Promise<void> | null = null
+
+/** Two-way snapshot sync of asset data with the API so every device sees the same accounts. */
+async function syncAssets(attempt = 0): Promise<void> {
+  if (syncing && attempt === 0) return syncing
+  const run = (async () => {
+    const captured = epoch
+    try {
+      const remote = await goldClient.getAssets()
+      const local = await assetUseCases.getData()
+      if (captured !== epoch) return
+      const lastRevision = store.get(REV_KEY)
+      const dirty = store.get(DIRTY_KEY) === '1' || lastRevision === null
+      let next = local
+      if (remote.data && remote.revision !== Number(lastRevision)) {
+        const server = remote.data
+        next = isEmptyAssetData(local) || !dirty ? server : {
+          assets: mergeById(server.assets, local.assets), assetEntries: mergeById(server.assetEntries, local.assetEntries),
+          valuations: mergeById(server.valuations, local.valuations), liabilities: mergeById(server.liabilities, local.liabilities),
+          liabilityEntries: mergeById(server.liabilityEntries, local.liabilityEntries),
+        }
+        if (next !== local) {
+          await assetRepository.replaceAssetData(next)
+          if (captured !== epoch) return
+          set_(next)
+        }
+        store.set(REV_KEY, String(remote.revision))
+        if (next === server) { store.remove(DIRTY_KEY); return }
+      }
+      const base = remote.revision
+      if (!dirty && remote.data) return
+      if (isEmptyAssetData(next) && !remote.data) { store.set(REV_KEY, '0'); store.remove(DIRTY_KEY); return }
+      try {
+        const saved = await goldClient.putAssets(next, base)
+        store.set(REV_KEY, String(saved.revision))
+        store.remove(DIRTY_KEY)
+      } catch (error) {
+        if (error instanceof BudgetApiError && error.status === 409 && attempt < 2) { await syncAssets(attempt + 1); return }
+        throw error
+      }
+    } catch { /* offline or signed out: stays dirty and retries on the next sync */ }
+  })()
+  if (attempt === 0) { syncing = run; void run.finally(() => { if (syncing === run) syncing = null }) }
+  return run
+}
+const set_ = (data: AssetData) => useAssetStore.setState({ data })
+const markDirtyAndSync = () => { store.set(DIRTY_KEY, '1'); return syncAssets() }
+if (typeof window !== 'undefined') window.addEventListener('online', () => { void syncAssets() })
 const emptyData: AssetData = { assets: [], assetEntries: [], valuations: [], liabilities: [], liabilityEntries: [] }
 const HOUR = 60 * 60 * 1000
 let epoch = 0
@@ -51,6 +108,8 @@ export const useAssetStore = create<AssetState>((set, get) => ({
         const data = await assetUseCases.getData()
         if (captured !== epoch) return
         set({ data, status: 'ready', error: null })
+        await syncAssets()
+        if (captured !== epoch) return
         void get().refreshGoldPrices()
       } catch (error) {
         if (captured === epoch) set({ status: 'error', error: message(error) })
@@ -80,6 +139,7 @@ export const useAssetStore = create<AssetState>((set, get) => ({
     try {
       await operation(assetUseCases)
       if (captured === epoch) await get().refresh()
+      void markDirtyAndSync()
     } catch (error) {
       if (captured === epoch) set({ error: error instanceof Error ? error.message : 'That asset change could not be saved.' })
       throw error
@@ -152,6 +212,7 @@ export const useAssetStore = create<AssetState>((set, get) => ({
         if (captured !== epoch) return
         const active = new Set(data.assets.filter(asset => asset.goldPricing && isAssetActiveOn(asset, today) &&
           holdings.some(previous => previous.id === asset.id && previous.goldPricing!.revision === asset.goldPricing!.revision)).map(asset => asset.id))
+        void markDirtyAndSync()
         set({ data, goldErrors: Object.fromEntries(Object.entries(errors).filter(([id]) => active.has(id))) })
       } catch (error) {
         if (captured === epoch) set({ goldErrors: Object.fromEntries(holdings.map(asset => [asset.id, message(error)])) })
@@ -166,6 +227,9 @@ export const useAssetStore = create<AssetState>((set, get) => ({
 
 budgetRepository.onAccountDataCleared(() => {
   epoch += 1
+  store.remove(REV_KEY)
+  store.remove(DIRTY_KEY)
+  syncing = null
   for (const flight of flights.values()) flight.controller.abort()
   flights.clear()
   attempts.clear()

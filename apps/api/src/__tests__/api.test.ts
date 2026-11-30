@@ -351,6 +351,15 @@ describe('protected gold prices API', () => {
     expect((await request(app).get('/api/budget').expect(200)).body).toEqual(before)
   })
 
+  it('syncs asset snapshots with optimistic revisions', async () => {
+    app = createApiApp(new SqliteBudgetRepository(database), testAuth)
+    const data = { assets: [{ id: 'a1' }], assetEntries: [], valuations: [], liabilities: [], liabilityEntries: [] }
+    expect((await request(app).get('/api/assets').expect(200)).body).toEqual({ revision: 0, data: null })
+    expect((await request(app).put('/api/assets').send({ baseRevision: 0, data }).expect(200)).body).toEqual({ revision: 1 })
+    await request(app).put('/api/assets').send({ baseRevision: 0, data }).expect(409)
+    expect((await request(app).get('/api/assets').expect(200)).body).toEqual({ revision: 1, data })
+  })
+
   it('claims an unclaimed owner just like other protected GET routes', async () => {
     const getPrices = vi.fn().mockResolvedValue(prices)
     app = createApiApp(new SqliteBudgetRepository(database), testAuth, undefined, { getPrices })

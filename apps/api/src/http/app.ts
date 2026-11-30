@@ -39,7 +39,7 @@ export function createApiApp(
   const app = express()
   app.use(auth.middleware)
   app.disable('x-powered-by')
-  app.use(express.json({ limit: '256kb' }))
+  app.use(express.json({ limit: '4mb' }))
 
   app.get('/api/health', (_request, response) => {
     repository.ping()
@@ -62,6 +62,24 @@ export function createApiApp(
     const source = z.enum(goldPriceSources).parse(request.query.source)
     const prices = await goldPrices.getPrices(source)
     response.set('Cache-Control', 'no-store').json(prices)
+  })
+  app.get('/api/assets', (_request, response) => {
+    response.set('Cache-Control', 'no-store').json(repository.getAssetSnapshot())
+  })
+  app.put('/api/assets', (request, response) => {
+    const body = parseBody(z.object({
+      baseRevision: z.number().int().min(0),
+      data: z.object({
+        assets: z.array(z.record(z.string(), z.unknown())),
+        assetEntries: z.array(z.record(z.string(), z.unknown())),
+        valuations: z.array(z.record(z.string(), z.unknown())),
+        liabilities: z.array(z.record(z.string(), z.unknown())),
+        liabilityEntries: z.array(z.record(z.string(), z.unknown())),
+      }),
+    }), request.body)
+    const revision = repository.saveAssetSnapshot(body.data, body.baseRevision)
+    if (revision === null) throw new HttpError(409, 'ASSETS_REVISION_MISMATCH', 'Assets changed on another device. Sync and try again.')
+    response.json({ revision })
   })
   app.get('/api/budget', (_request, response) => {
     response.json({ snapshot: repository.getSnapshot(), dataGeneration: repository.getDataGeneration() })

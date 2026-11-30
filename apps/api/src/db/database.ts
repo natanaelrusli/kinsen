@@ -60,6 +60,14 @@ const schemaV4 = `
   ALTER TABLE categories ADD COLUMN icon TEXT;
 `
 
+const schemaV5 = `
+  CREATE TABLE IF NOT EXISTS asset_snapshot (
+    singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+    revision INTEGER NOT NULL CHECK (revision >= 1),
+    data TEXT NOT NULL
+  );
+`
+
 export function migrateDatabase(database: DatabaseSync): void {
   database.exec('CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)')
   const row = database.prepare('SELECT MAX(version) AS version FROM schema_migrations').get() as { version: number | null }
@@ -74,7 +82,9 @@ export function migrateDatabase(database: DatabaseSync): void {
   if (version < 4) {
     const hasIcon = database.prepare("SELECT 1 FROM pragma_table_info('categories') WHERE name = 'icon'").get()
     applyMigration(database, 4, hasIcon ? '' : schemaV4)
+    version = 4
   }
+  if (version < 5) applyMigration(database, 5, schemaV5)
 }
 
 function applyMigration(database: DatabaseSync, version: number, schema: string): void {

@@ -186,7 +186,7 @@ clerk doctor
 
 To initialize access, open the frontend URL printed by `pnpm dev` and choose **Create your account**. The first authenticated Clerk account claims the existing SQLite budget and the current browser's local IndexedDB data.
 
-For access from a different hostname or device, configure that origin in your Clerk application. Production access requires a Clerk production instance, its matching publishable/secret keys, an approved domain, and HTTPS; browser offline/PWA features also require a secure context (localhost is exempt). A browser on another device has its own IndexedDB data; asset tracking remains device-local.
+For access from a different hostname or device, configure that origin in your Clerk application. Production access requires a Clerk production instance, its matching publishable/secret keys, an approved domain, and HTTPS; browser offline/PWA features also require a secure context (localhost is exempt). A browser on another device has its own IndexedDB data, but assets sync through the API.
 
 On desktop (1024px and wider), use the sidebar chevron to collapse navigation to an icon rail. Hover or keyboard-focus an icon to reveal its label. Narrower screens use a persistent bottom bar with **Overview**, **Calendar**, **Activity**, **Assets**, and **More**. More reveals **Commitments**, **Budget settings**, **Settings**, **Account settings**, and **PLN Token Tracker**; it closes after navigation, an outside tap, Escape, or switching to desktop width. Asset detail pages keep Assets selected, and secondary pages highlight More. The bottom bar occupies a separate layout row, so it never overlays the scrolling content, and accounts for device safe areas. The top bar retains search, appearance, account controls, and accessible sync status. Open command search from the top bar or with `⌘K`/`Ctrl+K`; dismiss it with Escape or the **Close search** button.
 
@@ -217,7 +217,7 @@ Deleting a transaction, commitment, asset or liability activity record, or an un
 
 ## Asset tracking
 
-Assets, valuations, transfers, and liabilities are stored in the current browser's IndexedDB. They are not synced to the API or other devices; resetting account data clears them from this browser too. A budget expense's optional `Paid from` link is local, while the budget transaction remains one ordinary budget transaction.
+Assets, valuations, transfers, and liabilities are stored in the current browser's IndexedDB and synced as a snapshot to the API (revision-checked; offline edits push on reconnect, and diverged copies merge by record id), so every signed-in device sees them; resetting account data clears them from this browser too. A budget expense's optional `Paid from` link is local, while the budget transaction remains one ordinary budget transaction.
 
 Cash-like accounts and liabilities are recorded in IDR. Market-valued assets default to dated manual estimates; foreign-currency valuations retain the entered conversion rate and rate date. IDR gold assets can explicitly opt into **Automatic gold price**: select a source, an exact product/package weight, and units held. Units count packages, not grams; two 5g packages use twice the provider's 5g package price. Existing gold holdings remain manual until configured.
 
