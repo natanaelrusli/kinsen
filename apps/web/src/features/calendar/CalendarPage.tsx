@@ -1,6 +1,7 @@
 import { BottomSheet } from '@astryxdesign/core/BottomSheet'
 import { Button } from '@astryxdesign/core/Button'
-import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
+import { DialogHeader } from '@astryxdesign/core/Dialog'
+import { SideSheet } from '../../shared/components/SideSheet'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Grid } from '@astryxdesign/core/Grid'
 import { Stack } from '@astryxdesign/core/Stack'
@@ -153,15 +154,11 @@ export function CalendarPage() {
   )
 
 
-  const sheetBody = (
-    <>
-      {isMobile && <h2 className="day-detail-sheet-title">{selectedDateLabel}</h2>}
-      {renderDayDetails()}
-      <div className="day-detail-sticky-actions">
-        <Button label="Add expense on this date" variant="primary" className="button button-primary" type="button" aria-label="Add expense on this date" isDisabled={!selectedInBudget} onClick={handleAddExpense} icon={<Icon name="plus" size={16} />}>Add expense</Button>
-        {!selectedInBudget && <span>Outside the budget period</span>}
-      </div>
-    </>
+  const sheetFooter = (
+    <Stack className="day-sheet-footer" direction="vertical" gap={1}>
+      <Button label="Add expense on this date" variant="primary" className="button button-primary" type="button" aria-label="Add expense on this date" isDisabled={!selectedInBudget} onClick={handleAddExpense} icon={<Icon name="plus" size={16} />}>Add expense</Button>
+      {!selectedInBudget && <span>Outside the budget period</span>}
+    </Stack>
   )
 
   return (
@@ -216,18 +213,20 @@ export function CalendarPage() {
             })}
           </Grid>
         </section>
-      {isMobile
-        ? <BottomSheet isOpen={detailsOpen} onOpenChange={setDetailsOpen} label={selectedDateLabel} height="capped" purpose="info">
-            <Stack gap={4} className="day-detail-sheet-content">
-              {sheetBody}
+      {isMobile && <BottomSheet isOpen={detailsOpen} onOpenChange={setDetailsOpen} label={selectedDateLabel} height="tall" purpose="info">
+            <Stack className="day-sheet" direction="vertical" gap={0}>
+              <h2 className="day-detail-sheet-title">{selectedDateLabel}</h2>
+              <Stack className="day-sheet-scroll" direction="vertical" gap={4}>{renderDayDetails()}</Stack>
+              {sheetFooter}
             </Stack>
-          </BottomSheet>
-        : <Dialog isOpen={detailsOpen} onOpenChange={setDetailsOpen} purpose="info" width={440} maxHeight="100dvh" position={{ top: 0, bottom: 0, end: 0 }} className="day-detail-side-sheet">
-            <DialogHeader title={selectedDateLabel} subtitle="Actual spending and unpaid commitments for this date." onOpenChange={setDetailsOpen} />
-            <Stack gap={4} className="day-detail-sheet-content">
-              {sheetBody}
-            </Stack>
-          </Dialog>}
+          </BottomSheet>}
+      {!isMobile && <SideSheet open={detailsOpen} onClose={() => setDetailsOpen(false)}>
+        <Stack className="day-sheet is-side" direction="vertical" gap={0}>
+          <DialogHeader title={selectedDateLabel} subtitle="Actual spending and unpaid commitments for this date." onOpenChange={setDetailsOpen} />
+          <Stack className="day-sheet-scroll" direction="vertical" gap={4}>{renderDayDetails()}</Stack>
+          {sheetFooter}
+        </Stack>
+      </SideSheet>}
       <TransactionForm open={expenseDate !== null} initialDate={expenseDate ?? undefined} onClose={() => setExpenseDate(null)} />
     </Stack>
   )
