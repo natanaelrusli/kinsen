@@ -1201,13 +1201,24 @@ a:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
 .nav-editor-row > .nav-editor-handle { flex: 1; min-width: 0; min-height: var(--spacing-11); }
 
 /* Calendar day details: side sheet on desktop, bottom sheet on mobile */
-.day-detail-side-sheet { height: 100dvh; border-start-end-radius: 0; border-end-end-radius: 0; }
-.day-detail-sheet-content { min-width: 0; min-height: 100%; padding: var(--spacing-4) var(--spacing-5) var(--spacing-5); }
-.day-detail-side-sheet .day-detail-sheet-content { padding: var(--spacing-1) var(--spacing-4) var(--spacing-5); }
-.day-detail-sheet-title { margin: 0; color: var(--ink-strong); font-family: var(--font-family-heading); font-size: var(--font-size-lg); font-weight: 500; }
-.day-detail-sticky-actions { position: sticky; bottom: 0; z-index: 1; display: flex; flex-direction: column; gap: var(--spacing-1); margin: auto calc(var(--spacing-5) * -1) calc(var(--spacing-5) * -1); padding: var(--spacing-3) var(--spacing-5); border-top: var(--border-width) solid var(--line); background: var(--surface); }
-.day-detail-side-sheet .day-detail-sticky-actions { margin-inline: calc(var(--spacing-4) * -1); padding-inline: var(--spacing-4); }
-.day-detail-sticky-actions > button { width: 100%; }
-.day-detail-sticky-actions > span { color: var(--muted); font-size: var(--font-size-sm); text-align: center; }
-/* Cover scrolling content that would show in the scroll container's bottom padding below the sticky bar. */
-.day-detail-sticky-actions::after { content: ""; position: absolute; top: 100%; right: 0; left: 0; height: var(--spacing-12); background: var(--surface); }
+.side-sheet { height: 100dvh; border-start-end-radius: 0; border-end-end-radius: 0; }
+.day-detail-side-sheet .day-detail-sheet-title { margin: 0; color: var(--ink-strong); font-family: var(--font-family-heading); font-size: var(--font-size-lg); font-weight: 500; }
+.day-sheet { height: calc(92dvh - var(--spacing-1)); min-height: 0; min-width: 0; }
+.day-sheet.is-side { height: calc(100dvh - var(--spacing-8)); }
+.day-sheet-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: var(--spacing-3) var(--spacing-5); overscroll-behavior: contain; }
+.day-sheet.is-side .day-sheet-scroll { padding-inline: var(--spacing-4); }
+.day-sheet-footer { flex: 0 0 auto; padding: var(--spacing-3) var(--spacing-5) calc(var(--spacing-3) + env(safe-area-inset-bottom, 0px)); border-top: var(--border-width) solid var(--line); background: var(--surface); }
+.day-sheet.is-side .day-sheet-footer { padding-inline: var(--spacing-4); }
+.day-sheet-footer > button { width: 100%; }
+.day-sheet-footer > span { color: var(--muted); font-size: var(--font-size-sm); text-align: center; }
+.day-sheet > .day-detail-sheet-title { padding: var(--spacing-4) var(--spacing-5) 0; }
+
+@keyframes side-sheet-enter { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@keyframes side-sheet-exit { from { transform: translateX(0); } to { transform: translateX(100%); } }
+.side-sheet[open]:not(.side-sheet-closing) { animation: side-sheet-enter var(--duration-medium) cubic-bezier(.22, 1, .36, 1) both; }
+.side-sheet[open]:not(.side-sheet-closing)::backdrop { animation: form-dialog-backdrop-enter var(--duration-medium) linear both; }
+.side-sheet.side-sheet-closing { pointer-events: none; animation: side-sheet-exit var(--duration-fast) cubic-bezier(.4, 0, 1, 1) both; }
+.side-sheet.side-sheet-closing::backdrop { animation: form-dialog-backdrop-exit var(--duration-fast) linear both; }
+@media (prefers-reduced-motion: reduce) {
+  .side-sheet[open], .side-sheet[open]::backdrop, .side-sheet.side-sheet-closing, .side-sheet.side-sheet-closing::backdrop { animation: none; }
+}
