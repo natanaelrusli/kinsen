@@ -11,7 +11,9 @@ export function SyncConflictBanner() {
   const syncStatus = useBudgetStore((state) => state.syncStatus)
   const refresh = useBudgetStore((state) => state.refresh)
   const [explanation, setExplanation] = useState('This device and the server have different budgets.')
+  const [unsentChanges, setUnsentChanges] = useState(0)
   const [isConfirmingDevice, setIsConfirmingDevice] = useState(false)
+  const [isConfirmingDiscard, setIsConfirmingDiscard] = useState(false)
   const [isBusy, setIsBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const needsDecision = syncStatus === 'NEEDS_DECISION'
@@ -20,7 +22,7 @@ export function SyncConflictBanner() {
     if (!needsDecision) return
     let active = true
     void budgetRepository.getSyncConflict().then((conflict) => {
-      if (active && conflict) setExplanation(conflict.explanation)
+      if (active && conflict) { setExplanation(conflict.explanation); setUnsentChanges(conflict.unsentChanges) }
     })
     return () => { active = false }
   }, [needsDecision])
@@ -38,18 +40,27 @@ export function SyncConflictBanner() {
     } finally {
       setIsBusy(false)
       setIsConfirmingDevice(false)
+      setIsConfirmingDiscard(false)
     }
   }
 
+  const hasUnsent = unsentChanges > 0
   return (
     <>
       <Banner
         status="warning"
         container="section"
         collapsible={false}
-        title="Sync needs your decision"
-        description={`${explanation} Choose which copy to keep. Nothing changes until you choose.`}
-        endContent={(
+        title={hasUnsent ? 'Unsynced changes on this device' : 'Sync needs your decision'}
+        description={hasUnsent
+          ? `${explanation} Send them to the server, or discard them and use the server copy. Nothing changes until you choose.`
+          : `${explanation} Choose which copy to keep. Nothing changes until you choose.`}
+        endContent={hasUnsent ? (
+          <Stack direction="horizontal" gap={2}>
+            <Button label="Send my changes" variant="primary" type="button" isDisabled={isBusy} onClick={() => void resolve('SEND')} />
+            <Button label="Discard and use server copy" variant="secondary" type="button" isDisabled={isBusy} onClick={() => setIsConfirmingDiscard(true)} />
+          </Stack>
+        ) : (
           <Stack direction="horizontal" gap={2}>
             <Button label="Keep server copy" variant="primary" type="button" isDisabled={isBusy} onClick={() => void resolve('SERVER')} />
             <Button label="Use this device's copy" variant="secondary" type="button" isDisabled={isBusy} onClick={() => setIsConfirmingDevice(true)} />
@@ -58,6 +69,15 @@ export function SyncConflictBanner() {
       >
         {error ? <Text type="supporting">{error}</Text> : null}
       </Banner>
+      <ConfirmationDialog
+        open={isConfirmingDiscard}
+        title="Discard unsynced changes?"
+        description="The changes made on this device that were never sent will be deleted and replaced by the server's copy. This cannot be undone."
+        confirmLabel="Discard changes"
+        isConfirmDisabled={isBusy}
+        onClose={() => setIsConfirmingDiscard(false)}
+        onConfirm={() => void resolve('SERVER')}
+      />
       <ConfirmationDialog
         open={isConfirmingDevice}
         title="Replace the server budget?"

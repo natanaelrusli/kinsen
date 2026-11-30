@@ -536,6 +536,22 @@ export class DexieBudgetRepository implements BudgetRepository, AssetRepository,
     })
   }
 
+  // Adopts the server copy only while nothing is waiting to be sent; returns false (and changes nothing) if a local edit was queued meanwhile.
+  async adoptRemoteSnapshotIfNoPending(snapshot: BudgetSnapshot): Promise<boolean> {
+    validateSnapshot(snapshot)
+    return this.db.transaction('rw', this.db.periods, this.db.categories, this.db.plannedExpenses, this.db.transactions, this.db.pendingOperations, async () => {
+      if (await this.db.pendingOperations.count() > 0) return false
+      await Promise.all([
+        this.db.periods.clear(),
+        this.db.categories.clear(),
+        this.db.plannedExpenses.clear(),
+        this.db.transactions.clear(),
+      ])
+      await this.writeSnapshot(snapshot)
+      return true
+    })
+  }
+
   acknowledgePendingOperation(id: number): Promise<void> {
     return this.db.pendingOperations.delete(id)
   }
