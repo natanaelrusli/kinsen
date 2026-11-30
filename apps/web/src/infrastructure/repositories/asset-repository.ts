@@ -5,6 +5,7 @@ export type AssetOpeningRecord = { entry: AssetEntry } | { valuation: AssetValua
 
 export interface AssetRepository {
   getAssetData(): Promise<AssetData>
+  replaceAssetData(data: AssetData): Promise<void>
   createAsset(asset: AssetAccount, openingRecord: AssetOpeningRecord): Promise<void>
   saveAsset(asset: AssetAccount, valuation?: AssetValuation): Promise<void>
   saveAssetEntry(entry: AssetEntry): Promise<void>
