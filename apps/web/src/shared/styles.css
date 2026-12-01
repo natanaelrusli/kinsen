@@ -488,7 +488,14 @@ a:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
  .commitment-list > li { min-width: 0; container-type: inline-size; border-block-end: var(--border-width) solid var(--line); }
  .commitment-list > li:first-child { border-block-start: var(--border-width) solid var(--line); }
  .commitment-card { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, .8fr) minmax(0, 1fr); align-items: center; gap: var(--spacing-3); min-width: 0; padding: var(--spacing-3) var(--spacing-2); border: 0; border-radius: 0; background: transparent; }
- .commitment-card.is-overdue { background: var(--color-background-danger-subtle); }
+ .commitment-filters { flex-wrap: wrap; margin-bottom: var(--spacing-3); }
+.commitment-filter-empty { margin: var(--spacing-4) 0; color: var(--muted); text-align: center; }
+.commitment-when { font-style: normal; font-weight: var(--font-weight-semibold); }
+.commitment-when.is-late { color: var(--rust); }
+.commitment-card { border-inline-start: var(--spacing-1) solid transparent; }
+.commitment-card.is-overdue { border-inline-start-color: var(--rust); }
+.commitment-card:hover { background: var(--surface-soft); }
+.commitment-card.is-overdue { background: var(--color-background-danger-subtle); }
  .commitment-card.is-complete { background: var(--surface-soft); }
 /* The three-column row needs ~720px; the pane is narrower than the viewport once the sidebar is open, so key off the row's own width. */
 @container (max-width: 720px) { .commitment-card { grid-template-columns: minmax(0, 1fr); } }
@@ -586,6 +593,12 @@ a:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
 .allocation-track-assigned { background: var(--green); }
 .allocation-meter.is-over .allocation-track-assigned { background: var(--rust); }
 .allocation-fix { align-self: flex-start; }
+.allocation-stats { margin-top: var(--spacing-1); }
+.allocation-stat { display: grid; gap: var(--spacing-1); min-width: 0; padding: var(--spacing-2) var(--spacing-3); border-radius: var(--radius-md); background: var(--surface); }
+.allocation-stat > span { color: var(--muted); font-size: var(--font-size-sm); }
+.allocation-stat > strong { font-size: var(--font-size-md); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.category-row { transition: border-color .15s ease, box-shadow .15s ease; }
+.category-row:focus-within { border-color: var(--green); }
 .category-rows { min-width: 0; }
 .category-row { min-width: 0; padding: var(--spacing-3); border: 1px solid var(--line); border-radius: var(--radius-container); background: var(--surface); }
 .category-row-main > .category-name-field { flex: 1 1 auto; min-width: 0; }
@@ -595,7 +608,7 @@ a:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
 .category-row-type { display: block; margin: var(--spacing-1) 0 0 52px; color: var(--muted); font-size: var(--font-size-sm); }
 .category-row .category-settings-grid { margin-top: var(--spacing-3); padding-top: var(--spacing-3); border-top: 1px solid var(--line); }
 .category-row-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
-.budget-actions { position: sticky; bottom: 0; padding: var(--spacing-3) var(--spacing-4); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
+.budget-actions { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 -8px 16px var(--surface); padding: var(--spacing-3) var(--spacing-4); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
 .budget-actions-note { min-width: 0; color: var(--muted); font-size: var(--font-size-sm); }
 .budget-actions-note.is-error { color: var(--rust); }
 .recovery-card { display: grid; gap: var(--spacing-3); margin-top: var(--spacing-4); padding: var(--spacing-4) var(--spacing-5); border: 1px solid var(--color-border-red); border-radius: var(--radius-lg); background: var(--surface); }
@@ -1092,6 +1105,13 @@ a:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
 .electricity-local-note .astryx-text { min-width: 0; }
 .electricity-metric-card { min-width: 0; height: 100%; }
 .electricity-metric-card .electricity-metric-value { margin: 0; color: var(--color-text-strong); font-size: var(--font-size-2xl); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.electricity-metric-card { border-block-start: var(--spacing-1) solid var(--color-border-green); transition: box-shadow .15s ease, transform .15s ease; }
+.electricity-metric-card:hover { transform: translateY(calc(var(--spacing-0-5) * -1)); box-shadow: var(--shadow-md, 0 4px 12px rgb(0 0 0 / .08)); }
+.electricity-metric-card.is-warning { border-block-start-color: var(--color-border-yellow); }
+.electricity-metric-card.is-error { border-block-start-color: var(--color-border-red); }
+.electricity-metric-icon { display: grid; width: var(--spacing-7); height: var(--spacing-7); place-items: center; border-radius: var(--radius-control); background: var(--green-soft); color: var(--green); }
+.electricity-metric-gauge { margin-block: var(--spacing-1); }
+.electricity-month-card { background: var(--surface-soft); }
 .electricity-metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .electricity-section-heading { flex-wrap: wrap; }
 .electricity-month-selector { width: min(100%, calc(var(--spacing-12) * 8)); }

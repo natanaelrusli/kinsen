@@ -24,12 +24,26 @@ export function CommitmentsPage() {
   const [payingOccurrence, setPayingOccurrence] = useState<PlannedOccurrence | null>(null)
   const [confirmingExpense, setConfirmingExpense] = useState<PlannedExpense | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [filter, setFilter] = useState<'all' | 'overdue' | 'upcoming' | 'paid'>('all')
 
   if (status === 'loading') return <PageSkeleton variant="list" label="Loading your commitments" />
   if (status === 'error' || !snapshot || !overview) return <LoadErrorState onRetry={() => void initialize()} />
   const outstandingRows = overview.occurrences.filter((occurrence) => occurrence.outstandingAmount > 0)
   const overdueCount = outstandingRows.filter((occurrence) => occurrence.dueDate < overview.today).length
   const paidThisPeriod = overview.occurrences.reduce((sum, occurrence) => sum + occurrence.fulfilledAmount, 0)
+
+  const stateOf = (occurrence: PlannedOccurrence) => occurrence.outstandingAmount === 0 ? 'paid' : occurrence.dueDate < overview.today ? 'overdue' : 'upcoming'
+  const filters = [
+    { value: 'all', label: 'All', count: overview.occurrences.length },
+    { value: 'overdue', label: 'Overdue', count: overdueCount },
+    { value: 'upcoming', label: 'Upcoming', count: outstandingRows.length - overdueCount },
+    { value: 'paid', label: 'Paid', count: overview.occurrences.length - outstandingRows.length },
+  ] as const
+  // Overdue first, then by due date; paid items sink to the bottom.
+  const rank = { overdue: 0, upcoming: 1, paid: 2 } as const
+  const visibleOccurrences = overview.occurrences
+    .filter((occurrence) => filter === 'all' || stateOf(occurrence) === filter)
+    .sort((a, b) => rank[stateOf(a)] - rank[stateOf(b)] || a.dueDate.localeCompare(b.dueDate))
 
   async function deleteExpense(expense: PlannedExpense) {
     setError(null)
@@ -50,13 +64,17 @@ export function CommitmentsPage() {
       </Stack>
       {error && <p className="inline-alert" role="alert"><Icon name="warning" size={17} />{error}</p>}
       <section className="section-block commitments-section">
-        <Stack as="div" direction="horizontal" className="section-heading"><Stack as="div" style={{ display: 'block' }}><p className="eyebrow">THIS BUDGET PERIOD</p><h2>Planned expenses</h2></Stack><span className="count-pill">{overview.occurrences.length} occurrences</span></Stack>
+        <Stack as="div" direction="horizontal" className="section-heading"><Stack as="div" style={{ display: 'block' }}><p className="eyebrow">THIS BUDGET PERIOD</p><h2>Planned expenses</h2></Stack><span className="count-pill">{visibleOccurrences.length} of {overview.occurrences.length}</span></Stack>
+        {overview.occurrences.length > 0 && <Stack as="div" direction="horizontal" className="commitment-filters" gap={2} role="group" aria-label="Filter commitments">
+          {filters.map((item) => <Button key={item.value} label={`${item.label} · ${item.count}`} size="sm" variant={filter === item.value ? 'primary' : 'secondary'} type="button" aria-pressed={filter === item.value} onClick={() => setFilter(item.value)} />)}
+        </Stack>}
         {overview.occurrences.length === 0 ? <EmptyState className="empty-state" icon={<span className="empty-icon"><Icon name="commitments" size={23} /></span>} title="Nothing planned yet" description="Add a bill or future purchase so Kinsen can reserve only what is still unpaid." actions={<Button label="Plan a commitment" className="button button-secondary" variant="secondary" type="button" onClick={() => { setEditing(null); setFormOpen(true) }} icon={<Icon name="plus" size={17} />}></Button>} /> : <Stack as="ul" className="commitment-list">
-          {overview.occurrences.map((occurrence) => {
+          {visibleOccurrences.map((occurrence) => {
             const expense = snapshot.plannedExpenses.find((item) => item.id === occurrence.plannedExpenseId) ?? null
             return <li key={occurrence.id}><CommitmentCard occurrence={occurrence} today={overview.today} categoryName={snapshot.categories.find((category) => category.id === occurrence.categoryId)?.name ?? 'Category'} onFulfill={setPayingOccurrence} onEdit={() => { setEditing(expense); setFormOpen(true) }} onDelete={() => setConfirmingExpense(expense)} /></li>
           })}
         </Stack>}
+        {overview.occurrences.length > 0 && visibleOccurrences.length === 0 && <p className="commitment-filter-empty">Nothing here. Try another filter.</p>}
       </section>
       <PlannedExpenseForm open={formOpen} initial={editing} onClose={() => { setFormOpen(false); setEditing(null) }} />
       <TransactionForm open={Boolean(payingOccurrence)} linkedOccurrence={payingOccurrence ? { plannedExpenseId: payingOccurrence.plannedExpenseId, dueDate: payingOccurrence.dueDate } : null} onClose={() => setPayingOccurrence(null)} />

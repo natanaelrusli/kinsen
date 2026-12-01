@@ -42,7 +42,6 @@ const categories: SettingsCategory[] = categoryGroups.flatMap((group) => group.i
 
 // Reached from this menu rather than the sidebar, to keep preferences together.
 const manageLinks = [
-  { heading: 'Budget', label: 'Budget settings', href: '/budget', icon: 'wallet' as IconName, description: 'Plan your period, categories, and allocations.' },
   { heading: 'Account', label: 'Account & data', href: '/account', icon: 'settings' as IconName, description: 'Manage your saved budget and sign-in access.' },
 ]
 
