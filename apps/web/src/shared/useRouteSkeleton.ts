@@ -18,6 +18,7 @@ const skeletonRoutes: SkeletonRoute[] = [
   { path: '/commitments', variant: 'list', label: 'Loading your commitments' },
   { path: '/subscriptions', variant: 'list', label: 'Loading your subscriptions' },
   { path: '/activity', variant: 'list', label: 'Loading your activity' },
+  { path: '/reports', variant: 'overview', label: 'Loading your reports' },
   { path: '/assets', variant: 'assets', label: 'Loading assets saved on this device' },
   { path: '/electricity', variant: 'meter', label: 'Loading meter readings saved on this device' },
   { path: '/budget', variant: 'form', label: 'Loading your budget' },

@@ -59,6 +59,11 @@ export function ExportSettings() {
         <Button label={busy === 'report' ? 'Preparing…' : 'Download report PDF'} variant="secondary" isDisabled={!ready || busy !== null}
           icon={<Icon name="overview" aria-hidden="true" size={17} />} onClick={() => void run('report')} />
       </Stack>
+      <Stack className="settings-group" gap={3}>
+        <Heading level={3}>Full reports</Heading>
+        <Text>See charts, compare periods, and export CSV files on the Reports page.</Text>
+        <Button label="Open Reports" variant="secondary" href="/reports" icon={<Icon name="activity" aria-hidden="true" size={17} />} />
+      </Stack>
       {message && <Text type="supporting" role={failed ? 'alert' : 'status'}>{message}</Text>}
     </Stack>
   )
