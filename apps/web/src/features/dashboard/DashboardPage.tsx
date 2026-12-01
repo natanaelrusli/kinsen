@@ -7,7 +7,7 @@ import { useMemo, useState, type CSSProperties } from 'react'
 import { Link } from '@astryxdesign/core/Link'
 import { useNavigate } from 'react-router-dom'
 import type { Transaction } from '@kinsen/budget-domain'
-import { formatDate, formatLongDate } from '../../shared/format/date'
+import { compareTransactionsNewestFirst, formatDate, formatLongDate } from '../../shared/format/date'
 import { formatIdr } from '../../shared/format/money'
 import { Icon } from '../../shared/components/Icon'
 import { LoadErrorState, PageHeader } from '../../shared/components/Primitives'
@@ -54,7 +54,7 @@ export function DashboardPage() {
   const [editing, setEditing] = useState<Transaction | null>(null)
   const [confirmingTransaction, setConfirmingTransaction] = useState<Transaction | null>(null)
   const { error, message: deleteMessage, undoTransaction, deleting, deleteTransaction, undoDelete } = useUndoableTransactionDelete(runMutation)
-  const recentTransactions = useMemo(() => (snapshot?.transactions ?? []).slice().sort((left, right) => right.date.localeCompare(left.date) || right.id.localeCompare(left.id)).slice(0, 4), [snapshot?.transactions])
+  const recentTransactions = useMemo(() => (snapshot?.transactions ?? []).slice().sort(compareTransactionsNewestFirst).slice(0, 4), [snapshot?.transactions])
   if (status === 'loading') return <PageSkeleton variant="overview" label="Loading your budget" />
   if (status === 'error' || !snapshot || !overview) return <LoadErrorState onRetry={() => void initialize()} />
 

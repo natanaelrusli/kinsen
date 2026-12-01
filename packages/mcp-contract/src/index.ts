@@ -20,6 +20,7 @@ const period = z.strictObject({
 const transaction = z.strictObject({
   id, description: text, categoryId: id, amount, date,
   plannedExpenseId: id.optional(), plannedOccurrenceDate: date.optional(),
+  createdAt: z.number().int().nonnegative().optional(),
 })
 const expense = z.strictObject({
   id, name: text, categoryId: id, amount, dueDate: date,

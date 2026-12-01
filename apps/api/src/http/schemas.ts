@@ -52,6 +52,7 @@ export const transactionSchema = z.object({
   date: dateOnly,
   plannedExpenseId: id.optional(),
   plannedOccurrenceDate: dateOnly.optional(),
+  createdAt: z.number().int().nonnegative().optional(),
 }).strict()
 
 export const snapshotSchema = z.object({

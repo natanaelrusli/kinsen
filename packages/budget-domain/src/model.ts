@@ -50,6 +50,8 @@ export interface Transaction {
   categoryId: CategoryId
   amount: number
   date: DateOnly
+  /** Epoch milliseconds when the expense was recorded; absent on older records. */
+  createdAt?: number
   /** Links to a planned-expense rule; occurrenceDate identifies the exact occurrence. */
   plannedExpenseId?: PlannedExpenseId
   plannedOccurrenceDate?: DateOnly

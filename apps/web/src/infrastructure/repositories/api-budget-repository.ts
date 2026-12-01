@@ -503,7 +503,7 @@ function canonicalSnapshot(snapshot: BudgetSnapshot): unknown[] {
       item.id, item.name, item.categoryId, item.amount, item.dueDate, item.cadence, item.endDate ?? null,
     ]),
     [...snapshot.transactions].sort((a, b) => a.id.localeCompare(b.id)).map((item) => [
-      item.id, item.description, item.categoryId, item.amount, item.date, item.plannedExpenseId ?? null, item.plannedOccurrenceDate ?? null,
+      item.id, item.description, item.categoryId, item.amount, item.date, item.plannedExpenseId ?? null, item.plannedOccurrenceDate ?? null, item.createdAt ?? null,
     ]),
   ]
 }

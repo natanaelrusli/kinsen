@@ -105,6 +105,7 @@ export function useTransactionForm({ open, initial = null, initialDate, linkedOc
       categoryId: values.categoryId,
       amount: values.amount,
       date: values.date,
+      ...(initial ? (initial.createdAt != null ? { createdAt: initial.createdAt } : {}) : { createdAt: Date.now() }),
       ...(plannedExpenseId && plannedOccurrenceDate ? { plannedExpenseId, plannedOccurrenceDate } : {}),
     }
     try {
