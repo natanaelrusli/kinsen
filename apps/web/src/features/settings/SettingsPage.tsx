@@ -11,16 +11,34 @@ import { Icon, type IconName } from '../../shared/components/Icon'
 import { backdropStyleOptions, cheerToneOptions, colorModeOptions, cornerStyleOptions, dashboardSectionOptions, headingStyleOptions, maxMobileNavItems, moneyStyleOptions, sidebarWidthOptions, surfaceStyleOptions, themeColorOptions, useSettingsStore } from '../../shared/state/settings-store'
 import { MobileNavEditor } from './MobileNavEditor'
 import { BankEmailSettings } from './BankEmailSettings'
+import { ExportSettings } from '../export/ExportSettings'
 import { formatIdr } from '../../shared/format/money'
 
-const categories: { value: string; label: string; description: string; icon: IconName }[] = [
-  { value: 'appearance', label: 'Appearance', description: 'Colors, surfaces, typography, number style, and little celebrations.', icon: 'appearance' },
-  { value: 'layout', label: 'Layout & motion', description: 'Adjust spacing and interaction effects.', icon: 'settings' },
-  { value: 'calendar', label: 'Calendar', description: 'Set up your preferred calendar week.', icon: 'calendar' },
-  { value: 'dashboard', label: 'Dashboard', description: 'Choose the sections on your Overview.', icon: 'overview' },
-  { value: 'mobile-nav', label: 'Mobile navigation', description: 'Pick the pages pinned to the bottom bar.', icon: 'settings' },
-  { value: 'bank-email', label: 'Bank email import', description: 'Configure BCA transaction email preferences.', icon: 'receipt' },
+type SettingsCategory = { value: string; label: string; description: string; icon: IconName }
+
+const categoryGroups: { heading: string; items: SettingsCategory[] }[] = [
+  { heading: 'Appearance', items: [
+    { value: 'appearance', label: 'Theme & colors', description: 'Color mode, accent color, and surface palette.', icon: 'appearance' },
+    { value: 'typography', label: 'Typography & shape', description: 'Heading fonts, corner style, and how amounts are shown.', icon: 'receipt' },
+    { value: 'backdrop', label: 'Backdrop', description: 'Decorative patterns behind your workspace.', icon: 'activity' },
+  ] },
+  { heading: 'Workspace', items: [
+    { value: 'layout', label: 'Layout & motion', description: 'Adjust spacing and interaction effects.', icon: 'settings' },
+    { value: 'dashboard', label: 'Dashboard', description: 'Choose the sections on your Overview.', icon: 'overview' },
+    { value: 'calendar', label: 'Calendar', description: 'Set up your preferred calendar week.', icon: 'calendar' },
+    { value: 'mobile-nav', label: 'Mobile navigation', description: 'Pick the pages pinned to the bottom bar.', icon: 'settings' },
+  ] },
+  { heading: 'Feedback', items: [
+    { value: 'celebrations', label: 'Celebrations', description: 'Little bursts and messages when you save an expense.', icon: 'check' },
+  ] },
+  { heading: 'Data', items: [
+    { value: 'export', label: 'Export PDF', description: 'Download your mutations or a budget report as a PDF.', icon: 'receipt' },
+  ] },
+  { heading: 'Integrations', items: [
+    { value: 'bank-email', label: 'Bank email import', description: 'Configure BCA transaction email preferences.', icon: 'receipt' },
+  ] },
 ]
+const categories: SettingsCategory[] = categoryGroups.flatMap((group) => group.items)
 
 // Reached from this menu rather than the sidebar, to keep preferences together.
 const manageLinks = [
@@ -107,24 +125,28 @@ export function SettingsPage() {
 
       <Stack className="settings-workspace">
         <Stack as="nav" aria-label="Settings categories" className="settings-submenu" gap={2}>
-          <Text weight="semibold" className="settings-nav-label">Preferences</Text>
-          <Stack className="settings-category-links" gap={1}>
-            {categories.map((item) => (
-              <Button
-                key={item.value}
-                label={item.label}
-                variant="ghost"
-                aria-current={category.value === item.value ? 'page' : undefined}
-                className={`settings-nav-item${category.value === item.value ? ' is-active' : ''}`}
-                icon={<Icon name={item.icon} aria-hidden="true" style={{ width: 'var(--spacing-5)', height: 'var(--spacing-5)' }} />}
-                onClick={() => {
-                  const next = new URLSearchParams(searchParams)
-                  next.set('section', item.value)
-                  setSearchParams(next)
-                }}
-              />
-            ))}
-          </Stack>
+          {categoryGroups.map((group) => (
+            <Stack key={group.heading} as="div" role="group" aria-label={group.heading} className="settings-nav-group" gap={1}>
+              <Text weight="semibold" className="settings-nav-label">{group.heading}</Text>
+              <Stack className="settings-category-links" gap={1}>
+                {group.items.map((item) => (
+                  <Button
+                    key={item.value}
+                    label={item.label}
+                    variant="ghost"
+                    aria-current={category.value === item.value ? 'page' : undefined}
+                    className={`settings-nav-item${category.value === item.value ? ' is-active' : ''}`}
+                    icon={<Icon name={item.icon} aria-hidden="true" style={{ width: 'var(--spacing-5)', height: 'var(--spacing-5)' }} />}
+                    onClick={() => {
+                      const next = new URLSearchParams(searchParams)
+                      next.set('section', item.value)
+                      setSearchParams(next)
+                    }}
+                  />
+                ))}
+              </Stack>
+            </Stack>
+          ))}
           {manageLinks.map((link, index) => (
             <Stack key={link.href} className={`settings-nav-account${index === 0 ? ' is-first' : ''}`} gap={2}>
               <Text weight="semibold" className="settings-nav-label">{link.heading}</Text>
@@ -221,6 +243,11 @@ export function SettingsPage() {
                   ))}
                 </Stack>
               </Stack>
+            </Stack>
+          )}
+
+          {category.value === 'typography' && (
+            <Stack gap={6}>
               <Stack className="settings-group" gap={4}>
                 <Heading level={3}>Typography</Heading>
                 <Stack gap={2}>
@@ -245,6 +272,20 @@ export function SettingsPage() {
                 <Selector label="Corners" value={cornerStyle} options={[...cornerStyleOptions]} onChange={(value) => setCornerStyle(value as typeof cornerStyle)} />
               </Stack>
               <Stack className="settings-group" gap={3}>
+                <Heading level={3}>Number style</Heading>
+                <RadioList label="How amounts are shown" value={moneyStyle} onChange={(value) => setMoneyStyle(value as typeof moneyStyle)} htmlName="money-style" orientation="vertical" aria-describedby="money-style-hint">
+                  {moneyStyleOptions.map((option) => (
+                    <RadioListItem key={option.value} label={option.label} value={option.value} description={option.hint} />
+                  ))}
+                </RadioList>
+                <Text type="supporting" id="money-style-hint">Applies everywhere in the app. Amounts are stored exactly as entered either way.</Text>
+              </Stack>
+            </Stack>
+          )}
+
+          {category.value === 'backdrop' && (
+            <Stack gap={6}>
+              <Stack className="settings-group" gap={3}>
                 <Heading level={3}>Backdrop</Heading>
                 <Text>Patterns sit behind your workspace. They are decorative only and never sit on top of content.</Text>
                 <Stack className="settings-backdrop-grid" gap={2}>
@@ -261,15 +302,11 @@ export function SettingsPage() {
                   ))}
                 </Stack>
               </Stack>
-              <Stack className="settings-group" gap={3}>
-                <Heading level={3}>Number style</Heading>
-                <RadioList label="How amounts are shown" value={moneyStyle} onChange={(value) => setMoneyStyle(value as typeof moneyStyle)} htmlName="money-style" orientation="vertical" aria-describedby="money-style-hint">
-                  {moneyStyleOptions.map((option) => (
-                    <RadioListItem key={option.value} label={option.label} value={option.value} description={option.hint} />
-                  ))}
-                </RadioList>
-                <Text type="supporting" id="money-style-hint">Applies everywhere in the app. Amounts are stored exactly as entered either way.</Text>
-              </Stack>
+            </Stack>
+          )}
+
+          {category.value === 'celebrations' && (
+            <Stack gap={6}>
               <Stack className="settings-group" gap={3}>
                 <Heading level={3}>Celebrations</Heading>
                 <Switch label="Celebrate saved expenses" description="Show a brief burst and message after you add an expense." labelPosition="start" labelSpacing="spread"
@@ -326,6 +363,8 @@ export function SettingsPage() {
               <MobileNavEditor />
             </Stack>
           )}
+
+          {category.value === 'export' && <ExportSettings />}
 
           {category.value === 'bank-email' && <BankEmailSettings />}
         </Stack>

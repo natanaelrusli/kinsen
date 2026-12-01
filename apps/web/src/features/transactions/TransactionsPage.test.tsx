@@ -165,3 +165,33 @@ describe('Activity search and return navigation', () => {
     expect(screen.getByText('Showing 101–101 of 101')).toBeInTheDocument()
   })
 })
+
+describe('Activity day dividers and filters', () => {
+  it('groups rows under a heading per day and narrows by date range', async () => {
+    const snapshot = createSampleSnapshot(today)
+    const category = snapshot.categories[0]!.id
+    const now = new Date()
+    const iso = (offset: number) => { const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` as DateOnly }
+    const transactions = [
+      { id: 't1', description: 'Alpha', categoryId: category, amount: 1000, date: iso(0) },
+      { id: 't2', description: 'Beta', categoryId: category, amount: 2000, date: iso(0) },
+      { id: 't3', description: 'Gamma', categoryId: category, amount: 3000, date: iso(-1) },
+      { id: 't4', description: 'Old', categoryId: category, amount: 4000, date: iso(-90) },
+    ]
+    useBudgetStore.setState({ snapshot: { ...snapshot, transactions }, overview: calculateOverview({ ...snapshot, transactions }, today) })
+    window.history.replaceState(null, '', '/activity')
+    render(<BrowserRouter><LinkProvider component={RouterLink}><ActivityRoutes /></LinkProvider></BrowserRouter>)
+
+    expect(screen.getByRole('region', { name: 'Today' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Yesterday' })).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Today' })).getByText('Alpha')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Today' })).getByText('Beta')).toBeInTheDocument()
+    expect(screen.getByText('Old')).toBeInTheDocument()
+
+    window.history.replaceState(null, '', '/activity?range=WEEK')
+    cleanup()
+    render(<BrowserRouter><LinkProvider component={RouterLink}><ActivityRoutes /></LinkProvider></BrowserRouter>)
+    expect(screen.queryByText('Old')).not.toBeInTheDocument()
+    expect(screen.getByText('Gamma')).toBeInTheDocument()
+  })
+})

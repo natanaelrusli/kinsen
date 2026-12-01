@@ -6,3 +6,4 @@ allowBuilds:
   '@astryxdesign/core': true
   '@astryxdesign/cli': true
   esbuild: false
+  core-js: false

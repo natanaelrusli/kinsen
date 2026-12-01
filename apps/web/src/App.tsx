@@ -53,7 +53,13 @@ function AppSplash() {
   return (
     <main className="auth-loading" role="status">
       <div className="auth-splash">
-        <span className="brand-mark auth-splash-mark" aria-hidden="true"><span>K</span><i /></span>
+        <svg className="splash-logo" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+          <rect className="splash-logo-tile" width="64" height="64" rx="20" />
+          <path className="splash-logo-k" d="M17 19h7v12l12-12h9L31 33l15 13h-10L24 35v11h-7z" />
+          <circle className="splash-logo-ring" cx="48" cy="17" r="5" />
+          <circle className="splash-logo-dot" cx="48" cy="17" r="5" />
+        </svg>
+        <p className="splash-wordmark" aria-hidden="true">kinsen.</p>
         <p className="auth-splash-caption">Loading your budget…</p>
       </div>
     </main>
