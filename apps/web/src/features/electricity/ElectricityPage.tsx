@@ -6,6 +6,7 @@ import { Grid } from '@astryxdesign/core/Grid'
 import { Heading } from '@astryxdesign/core/Text'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList'
+import { ProgressBar } from '@astryxdesign/core/ProgressBar'
 import { NumberInput } from '@astryxdesign/core/NumberInput'
 import { Selector } from '@astryxdesign/core/Selector'
 import { Stack } from '@astryxdesign/core/Stack'
@@ -26,7 +27,7 @@ import { PageSkeleton } from '../../shared/components/PageSkeleton'
 import { ConfirmationDialog } from '../../shared/components/ConfirmationDialog'
 import { DialogForm, DialogFormSection, type FormErrorIssue } from '../../shared/components/DialogForm'
 import { RecordPagination, RECORD_PAGE_SIZE } from '../../shared/components/RecordPagination'
-import { Icon } from '../../shared/components/Icon'
+import { Icon, type IconName } from '../../shared/components/Icon'
 import { newId } from '../../shared/format/id'
 import { BalanceChart } from './BalanceChart'
 
@@ -105,12 +106,16 @@ function initialDraft(observation: TokenObservation | null, observations: readon
     : { date: today, remainingKwh: null, refillKwh: null, refillCostIdr: null, refillSource: 'none', note: '', sameDayOrder: 1 }
 }
 
-function MetricCard({ label, value, detail, status }: { label: string; value: string; detail: string; status?: 'warning' | 'error' }) {
+function MetricCard({ label, value, detail, status, icon, gauge }: { label: string; value: string; detail: string; status?: 'warning' | 'error'; icon?: IconName; gauge?: number | null }) {
   return (
-    <Card className="electricity-metric-card">
+    <Card className={`electricity-metric-card${status ? ` is-${status}` : ''}`}>
       <Stack gap={1}>
-        <Text type="label">{label}</Text>
+        <Stack direction="horizontal" gap={2} vAlign="center" className="electricity-metric-label">
+          {icon && <span className="electricity-metric-icon" aria-hidden="true"><Icon name={icon} size={16} /></span>}
+          <Text type="label">{label}</Text>
+        </Stack>
         <Text type="large" className="electricity-metric-value">{value}</Text>
+        {gauge != null && <ProgressBar className="electricity-metric-gauge" value={gauge} label={`${label} compared with your highest recorded balance`} isLabelHidden />}
         <Text type="supporting">{detail}</Text>
         {status && <StatusDot variant={status} label={status === 'warning' ? 'Estimate warning' : 'Data needs attention'} />}
       </Stack>
@@ -513,6 +518,7 @@ export function ElectricityPage() {
         : metrics.forecastStatus === 'invalid_input' ? 'Check reading history'
           : metrics.forecastStatus === 'beyond_date_range' ? 'Date out of range' : 'Insufficient data'
   const inferredForecast = ordered.slice(1).some((item) => item.refillSource === 'inferred_balance_difference') && metrics.forecastStatus === 'forecast'
+  const peakMilliKwh = ordered.reduce((max, item) => Math.max(max, item.remainingMilliKwh), 0)
   const lifetimeHasRecordedPurchase = ordered.some((item) => item.refillCostIdr !== null)
   const monthHasRecordedPurchase = ordered.some((item) => item.date.startsWith(month.month) && item.refillCostIdr !== null)
   // The detail line below carries the explanation, so the value itself stays a
@@ -549,11 +555,14 @@ const lifetimeSpendingValue = lifetimeHasRecordedPurchase && metrics.totalRecord
       <Grid columns={4} gap={3} className="electricity-metric-grid">
         <MetricCard
           label="Latest balance"
+          icon="electricity"
+          gauge={peakMilliKwh > 0 && ordered.length ? Math.min(100, ordered[ordered.length - 1]!.remainingMilliKwh / peakMilliKwh * 100) : null}
           value={metrics.latestBalanceKwh === null ? 'No reading yet' : formatKwh(metrics.latestBalanceKwh)}
           detail={metrics.asOfDate ? `As of ${formatDate(metrics.asOfDate)}${metrics.readingAgeDays ? ` · ${metrics.readingAgeDays} days old` : ''}` : 'Add an opening reading.'}
         />
         <MetricCard
           label="Daily usage"
+          icon="activity"
           value={formatKwh(metrics.averageDailyKwh, 'kWh/day')}
           detail={metrics.startDate && metrics.asOfDate && metrics.elapsedDays !== null
             ? `${formatDate(metrics.startDate, { day: 'numeric', month: 'short' })} – ${formatDate(metrics.asOfDate, { day: 'numeric', month: 'short' })} · ${metrics.elapsedDays} days`
@@ -562,12 +571,14 @@ const lifetimeSpendingValue = lifetimeHasRecordedPurchase && metrics.totalRecord
         />
         <MetricCard
           label={inferredForecast ? 'Provisional estimate' : 'Estimated time remaining'}
+          icon="clock"
           value={forecastValue}
           detail={forecastDetail}
           status={inferredForecast || metrics.forecastStatus === 'insufficient_data' ? 'warning' : metrics.forecastStatus === 'invalid_input' ? 'error' : undefined}
         />
         <MetricCard
           label="Refill spending"
+          icon="wallet"
           value={lifetimeSpendingValue}
           detail={lifetimeSpendingDetail}
           status={ordered.length > 0 && !metrics.spendingComplete ? 'warning' : undefined}

@@ -16,6 +16,14 @@ type CommitmentCardProps = {
   onDelete: () => void
 }
 
+const dayMs = 86_400_000
+function whenLabel(dueDate: string, today: string) {
+  const days = Math.round((Date.parse(dueDate) - Date.parse(today)) / dayMs)
+  if (days === 0) return 'today'
+  if (days === 1) return 'tomorrow'
+  return days > 0 ? `in ${days} days` : `${-days} ${days === -1 ? 'day' : 'days'} late`
+}
+
 export function CommitmentCard({ occurrence, today, categoryName, onFulfill, onEdit, onDelete }: CommitmentCardProps) {
   const complete = occurrence.outstandingAmount === 0
   const overdue = !complete && occurrence.dueDate < today
@@ -35,7 +43,7 @@ export function CommitmentCard({ occurrence, today, categoryName, onFulfill, onE
           </Stack>
         </Stack>
         <Stack as="div" className="commitment-card-due">
-          <span>{overdue ? 'Was due' : 'Due'} {formatDate(occurrence.dueDate, { day: 'numeric', month: 'short' })}</span>
+          <span>{overdue ? 'Was due' : 'Due'} {formatDate(occurrence.dueDate, { day: 'numeric', month: 'short' })}{!complete && <> · <em className={`commitment-when${overdue ? ' is-late' : ''}`}>{whenLabel(occurrence.dueDate, today)}</em></>}</span>
           <strong>{formatIdr(occurrence.amount)}</strong>
         </Stack>
       </Stack>

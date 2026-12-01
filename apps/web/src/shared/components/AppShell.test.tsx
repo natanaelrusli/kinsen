@@ -86,6 +86,7 @@ describe('AppShell navigation', () => {
     expect(rail.getAllByRole('button').map((button) => button.textContent)).toEqual([
       'Overview',
       'Portfolio',
+      'Apps',
       'Manage',
     ])
 
@@ -93,8 +94,12 @@ describe('AppShell navigation', () => {
     const pane = within(screen.getByRole('navigation', { name: 'Primary navigation' }))
     expect(rail.getByRole('button', { name: 'Portfolio' })).toHaveAttribute('data-active', 'true')
     expect(pane.getByRole('link', { name: 'Assets' })).toHaveAttribute('aria-current', 'page')
-    expect(pane.getAllByRole('link').map((link) => link.textContent)).toEqual(['Assets', 'PLN Token Tracker'])
+    expect(pane.getAllByRole('link').map((link) => link.textContent)).toEqual(['Assets'])
     expect(screen.queryByRole('treeitem')).not.toBeInTheDocument()
+
+    // PLN Token Tracker lives in its own Apps section.
+    fireEvent.click(rail.getByRole('button', { name: 'Apps' }))
+    expect(pane.getAllByRole('link').map((link) => link.textContent)).toEqual(['PLN Token Tracker'])
 
     // A rail click moves the pane without navigating away from the current page.
     fireEvent.click(rail.getByRole('button', { name: 'Overview' }))
@@ -179,7 +184,7 @@ describe('AppShell navigation', () => {
 
     fireEvent.click(rail.getByRole('button', { name: 'Manage' }))
     const pane = within(screen.getByRole('navigation', { name: 'Primary navigation' }))
-    expect(pane.getAllByRole('link').map((link) => link.textContent)).toEqual(['Settings'])
+    expect(pane.getAllByRole('link').map((link) => link.textContent)).toEqual(['Settings', 'Budget settings'])
     expect(screen.getByRole('heading', { name: 'Overview page' })).toBeInTheDocument()
 
     // A route that maps to Overview pulls the pane back from the manual Manage choice.
@@ -354,7 +359,7 @@ describe('AppShell command search', () => {
     const dialog = screen.getByRole('dialog', { name: 'Search pages and commands' })
 
     const headings = Array.from(dialog.querySelectorAll('.astryx-command-palette-group-heading'), (heading) => heading.textContent)
-    expect(headings).toEqual(['Overview', 'Portfolio', 'Manage', 'Other pages'])
+    expect(headings).toEqual(['Overview', 'Portfolio', 'Apps', 'Manage', 'Other pages'])
     expect(within(dialog).getByRole('option', { name: /^Settings/ })).toHaveTextContent('Current page')
     expect(within(dialog).getByRole('option', { name: /^Assets/ })).not.toHaveTextContent('Current page')
   })

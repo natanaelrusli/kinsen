@@ -240,6 +240,12 @@ export function BudgetPage() {
               <span>{formatIdr(assigned)} of {formatIdr(Math.max(0, total - reserve))} assigned</span>
             </Stack>
             <span className="allocation-track" aria-hidden="true"><span className="allocation-track-reserve" style={{ width: `${reserveShare}%` }} /><span className="allocation-track-assigned" style={{ width: `${Math.max(0, assignedShare - reserveShare)}%` }} /></span>
+            <Grid className="allocation-stats" columns={{ minWidth: 120, max: 4 }} gap={2}>
+              <span className="allocation-stat"><span>Total</span><strong>{formatIdr(total)}</strong></span>
+              <span className="allocation-stat"><span>Reserve</span><strong>{formatIdr(reserve)}</strong></span>
+              <span className="allocation-stat"><span>Assigned</span><strong>{formatIdr(assigned)}</strong></span>
+              <span className="allocation-stat"><span>{left < 0 ? 'Over' : 'Left'}</span><strong>{formatIdr(Math.abs(left))}</strong></span>
+            </Grid>
             {left !== 0 && total > 0 && canBalance && balanceTarget && <Button className="allocation-fix" label={left > 0 ? `Add ${formatIdr(left)} to ${balanceTarget.category.name || 'first category'}` : `Take ${formatIdr(-left)} from ${balanceTarget.category.name || 'first category'}`} variant="secondary" size="sm" type="button" onClick={balance} />}
           </Stack>
 
@@ -257,7 +263,7 @@ export function BudgetPage() {
                     <Button className="category-row-toggle" label={open ? `Hide options for ${row?.name || 'category'}` : `More options for ${row?.name || 'category'}`} isIconOnly icon={<Icon name="chevron" size={17} />} variant="ghost" type="button" aria-expanded={open} onClick={() => setExpanded((current) => { const next = new Set(current); if (next.has(field.id)) next.delete(field.id); else next.add(field.id); return next })} />
                     <Button className="icon-button danger-icon" label={`Remove ${row?.name || 'category'}`} isIconOnly icon={<Icon name="trash" size={17} />} variant="ghost" type="button" isDisabled={used || fields.length === 1} tooltip={used ? 'This category has saved activity and cannot be removed.' : 'Remove category'} onClick={() => setCategoryToRemove({ index, name: row?.name || 'category' })} />
                   </Stack>
-                  <span className="category-row-type">{row ? typeLabel[row.mode] : ''}{row?.mode === 'PERIOD' ? ` · ${row.bucket === 'PLANNED' ? 'planned' : 'flexible'}` : ''}</span>
+                  <span className="category-row-type">{row ? typeLabel[row.mode] : ''}{row?.mode === 'PERIOD' ? ` · ${row.bucket === 'PLANNED' ? 'planned' : 'flexible'}` : ''}{total > 0 && row ? ` · ${Math.round((Number(row.allocation) || 0) / total * 100)}% of total` : ''}</span>
                   {open && <Grid className="category-settings-grid" columns={{ minWidth: 160, max: 3 }} gap={2}>
                     <AstryxSelectField control={control} name={`categories.${index}.mode`} label="Type" options={typeOptions} onValueChange={(value) => { if (value === 'DAILY') setValue(`categories.${index}.bucket`, 'FLEXIBLE'); if (value === 'SCHEDULED') setValue(`categories.${index}.bucket`, 'PLANNED'); if (value !== 'SCHEDULED') setValue(`categories.${index}.defaultCadence`, '') }} className="field" />
                     {row?.mode === 'PERIOD' && <AstryxSelectField control={control} name={`categories.${index}.bucket`} label="Counts as" options={[{ value: 'FLEXIBLE', label: 'Flexible' }, { value: 'PLANNED', label: 'Planned' }]} className="field" />}

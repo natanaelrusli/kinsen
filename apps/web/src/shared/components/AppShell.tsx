@@ -107,8 +107,9 @@ type SidebarSection = {
  */
 const sidebarSections: [SidebarSection, ...SidebarSection[]] = [
   { id: 'overview', title: 'Overview', subtitle: 'Daily plan and review', icon: 'overview', destinationIds: ['overview', 'calendar', 'commitments', 'subscriptions', 'activity'] },
-  { id: 'portfolio', title: 'Portfolio', subtitle: 'Accounts and token tracking', icon: 'assets', destinationIds: ['assets', 'electricity'] },
-  { id: 'manage', title: 'Manage', subtitle: 'Preferences and settings', icon: 'settings', destinationIds: ['settings'] },
+  { id: 'portfolio', title: 'Portfolio', subtitle: 'Accounts and net worth', icon: 'assets', destinationIds: ['assets'] },
+  { id: 'apps', title: 'Apps', subtitle: 'Extra tools', icon: 'electricity', destinationIds: ['electricity'] },
+  { id: 'manage', title: 'Manage', subtitle: 'Preferences and settings', icon: 'settings', destinationIds: ['settings', 'budget'] },
 ]
 
 function sidebarSectionDestinations(section: SidebarSection): Destination[] {
@@ -131,7 +132,7 @@ function sidebarSectionForPathname(pathname: string): SidebarSection | undefined
 const otherPagesGroup = 'Other pages'
 
 // Sidebar sections order the palette groups so results read like the nav; destinations
-// no section lists (Budget settings, Account settings) close the list under one heading.
+// no section lists (Account settings) close the list under one heading.
 const sectionDestinationIds = new Set(sidebarSections.flatMap((section) => section.destinationIds))
 const routeCommands: RouteCommand[] = [
   ...sidebarSections.flatMap((section) => sidebarSectionDestinations(section).map((destination) => ({ destination, group: section.title }))),
