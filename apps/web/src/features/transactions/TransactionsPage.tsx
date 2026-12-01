@@ -1,3 +1,4 @@
+import { compareTransactionsNewestFirst } from '../../shared/format/date'
 import { Button } from '@astryxdesign/core/Button'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { TextInput } from '@astryxdesign/core/TextInput'
@@ -73,7 +74,7 @@ export function TransactionsPage() {
   }, [location.key])
   const { error, message: deleteMessage, undoTransaction, deleting, deleteTransaction, undoDelete } = useUndoableTransactionDelete(runMutation)
 
-  const transactions = useMemo(() => (snapshot?.transactions ?? []).slice().sort((left, right) => right.date.localeCompare(left.date) || right.id.localeCompare(left.id)), [snapshot?.transactions])
+  const transactions = useMemo(() => (snapshot?.transactions ?? []).slice().sort(compareTransactionsNewestFirst), [snapshot?.transactions])
   const categoryNames = useMemo(() => new Map((snapshot?.categories ?? []).map((category) => [category.id, category.name])), [snapshot?.categories])
   const searchableTransactions = useMemo(() => transactions.map((transaction) => ({
     transaction,

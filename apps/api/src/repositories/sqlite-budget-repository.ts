@@ -56,6 +56,7 @@ type TransactionRow = {
   date: string
   planned_expense_id: string | null
   planned_occurrence_date: string | null
+  created_at: number | null
 }
 
 type AppOwnerRow = {
@@ -93,6 +94,7 @@ export class SqliteBudgetRepository {
       categoryId: row.category_id,
       amount: row.amount,
       date: row.date,
+      ...(row.created_at != null ? { createdAt: row.created_at } : {}),
       ...(row.planned_expense_id && row.planned_occurrence_date
         ? { plannedExpenseId: row.planned_expense_id, plannedOccurrenceDate: row.planned_occurrence_date }
         : {}),
@@ -234,11 +236,12 @@ export class SqliteBudgetRepository {
     const transactions = [...current.transactions.filter((item) => item.id !== transaction.id), transaction]
     validateBudgetSnapshot({ ...current, transactions })
     this.database.prepare(`
-      INSERT INTO transactions (id, description, category_id, amount, date, planned_expense_id, planned_occurrence_date)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO transactions (id, description, category_id, amount, date, planned_expense_id, planned_occurrence_date, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET description=excluded.description, category_id=excluded.category_id, amount=excluded.amount,
-        date=excluded.date, planned_expense_id=excluded.planned_expense_id, planned_occurrence_date=excluded.planned_occurrence_date
-    `).run(transaction.id, transaction.description, transaction.categoryId, transaction.amount, transaction.date, transaction.plannedExpenseId ?? null, transaction.plannedOccurrenceDate ?? null)
+        date=excluded.date, planned_expense_id=excluded.planned_expense_id, planned_occurrence_date=excluded.planned_occurrence_date,
+        created_at=excluded.created_at
+    `).run(transaction.id, transaction.description, transaction.categoryId, transaction.amount, transaction.date, transaction.plannedExpenseId ?? null, transaction.plannedOccurrenceDate ?? null, transaction.createdAt ?? null)
   }
 
   deleteTransaction(id: string): void {
@@ -260,9 +263,9 @@ export class SqliteBudgetRepository {
     for (const expense of snapshot.plannedExpenses) {
       insertPlannedExpense.run(expense.id, expense.name, expense.categoryId, expense.amount, expense.dueDate, expense.cadence, expense.endDate ?? null)
     }
-    const insertTransaction = this.database.prepare('INSERT INTO transactions (id, description, category_id, amount, date, planned_expense_id, planned_occurrence_date) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    const insertTransaction = this.database.prepare('INSERT INTO transactions (id, description, category_id, amount, date, planned_expense_id, planned_occurrence_date, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
     for (const transaction of snapshot.transactions) {
-      insertTransaction.run(transaction.id, transaction.description, transaction.categoryId, transaction.amount, transaction.date, transaction.plannedExpenseId ?? null, transaction.plannedOccurrenceDate ?? null)
+      insertTransaction.run(transaction.id, transaction.description, transaction.categoryId, transaction.amount, transaction.date, transaction.plannedExpenseId ?? null, transaction.plannedOccurrenceDate ?? null, transaction.createdAt ?? null)
     }
   }
 
@@ -320,7 +323,7 @@ function canonicalSnapshot(snapshot: BudgetSnapshot): unknown[] {
       item.id, item.name, item.categoryId, item.amount, item.dueDate, item.cadence, item.endDate ?? null,
     ]),
     [...snapshot.transactions].sort((a, b) => a.id.localeCompare(b.id)).map((item) => [
-      item.id, item.description, item.categoryId, item.amount, item.date, item.plannedExpenseId ?? null, item.plannedOccurrenceDate ?? null,
+      item.id, item.description, item.categoryId, item.amount, item.date, item.plannedExpenseId ?? null, item.plannedOccurrenceDate ?? null, item.createdAt ?? null,
     ]),
   ]
 }
