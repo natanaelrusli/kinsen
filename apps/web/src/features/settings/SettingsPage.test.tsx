@@ -36,7 +36,7 @@ describe('SettingsPage', () => {
     fireEvent.click(weekStartsOn)
     fireEvent.click(screen.getByRole('option', { name: 'Monday' }))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Appearance' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Theme & colors' }))
     expect(screen.getByRole('radio', { name: 'Dark' })).toBeChecked()
     expect(screen.getByRole('radio', { name: 'Ocean' })).toBeChecked()
     fireEvent.click(screen.getByRole('button', { name: 'Layout & motion' }))
@@ -66,19 +66,25 @@ describe('SettingsPage', () => {
     expect(JSON.parse(window.localStorage.getItem('kinsen-preferences') ?? 'null')).toMatchObject({ sidebarWidth: 'wide' })
   })
 
-  it('keeps the fun appearance controls inside the Appearance category', () => {
+  it('spreads the appearance controls across their own submenus', () => {
     renderSettingsPage()
 
+    fireEvent.click(screen.getByRole('button', { name: 'Typography & shape' }))
     fireEvent.click(screen.getByRole('radio', { name: /Compact · Rp 1,3 jt/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Backdrop' }))
     fireEvent.click(screen.getByRole('button', { name: /Notebook grid/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Celebrations' }))
     fireEvent.click(screen.getByRole('switch', { name: 'Celebrate saved expenses' }))
 
     const cheerTone = screen.getByRole('combobox', { name: 'Cheerful messages' })
     fireEvent.click(cheerTone)
     fireEvent.click(screen.getByRole('option', { name: 'Playful' }))
 
+    fireEvent.click(screen.getByRole('button', { name: 'Typography & shape' }))
     expect(screen.getByRole('radio', { name: /Compact · Rp 1,3 jt/ })).toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: 'Backdrop' }))
     expect(screen.getByRole('button', { name: /Notebook grid/ })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Celebrations' }))
     expect(screen.getByRole('switch', { name: 'Celebrate saved expenses' })).not.toBeChecked()
     expect(screen.getByRole('combobox', { name: 'Cheerful messages' })).toHaveTextContent('Playful')
     expect(JSON.parse(window.localStorage.getItem('kinsen-preferences') ?? 'null')).toMatchObject({
@@ -93,16 +99,20 @@ describe('SettingsPage', () => {
     renderSettingsPage()
 
     expect(screen.queryByRole('button', { name: 'Fun stuff' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Appearance' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Theme & colors' })).toBeVisible()
+    for (const group of ['Appearance', 'Workspace', 'Feedback', 'Data', 'Integrations']) expect(screen.getByRole('group', { name: group })).toBeVisible()
   })
 
   it('applies a surface palette and typography pairing chosen from the visual pickers', () => {
     renderSettingsPage()
 
     fireEvent.click(screen.getByRole('radio', { name: /Sand · toasty beige/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Typography & shape' }))
     fireEvent.click(screen.getByRole('radio', { name: /Ledger · monospaced/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Theme & colors' }))
 
     expect(screen.getByRole('radio', { name: /Sand · toasty beige/ })).toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: 'Typography & shape' }))
     expect(screen.getByRole('radio', { name: /Editorial · serif/ })).not.toBeChecked()
     expect(screen.getByRole('radio', { name: /Ledger · monospaced/ })).toBeChecked()
     expect(JSON.parse(window.localStorage.getItem('kinsen-preferences') ?? 'null')).toMatchObject({
@@ -119,6 +129,7 @@ describe('SettingsPage', () => {
       expect(within(palettes).getByRole('radio', { name: label }), label).toBeVisible()
     }
 
+    fireEvent.click(screen.getByRole('button', { name: 'Typography & shape' }))
     const fonts = screen.getByRole('radiogroup', { name: 'Heading style' })
     for (const label of ['Editorial · serif', 'Modern · sans serif', 'Grotesk · tight & plain', 'Humanist · warm & open', 'Rounded · soft & friendly', 'Ledger · monospaced']) {
       expect(within(fonts).getByRole('radio', { name: label }), label).toBeVisible()
