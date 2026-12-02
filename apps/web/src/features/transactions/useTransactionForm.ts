@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { useToast } from '@astryxdesign/core/Toast'
-import type { DateOnly, Transaction } from '@kinsen/budget-domain'
+import type { Category, DateOnly, Transaction } from '@kinsen/budget-domain'
 import { parseDateOnly } from '@kinsen/budget-domain/date-only'
 import { newId } from '../../shared/format/id'
 import { announceExpenseSaved } from '../../shared/components/Celebration'
@@ -52,6 +52,9 @@ export function useTransactionForm({ open, initial = null, initialDate, linkedOc
   const linkedAssetEntry = initial ? assetData.assetEntries.find((entry) => entry.budgetTransactionId === initial.id && entry.kind === 'DEBIT') : undefined
   const paidFromAssets = assetData.assets.filter((asset) => asset.balanceMode === 'LEDGER' && (!asset.archivedAt || asset.id === linkedAssetEntry?.assetId))
   const paidFromAssetId = linkedAssetEntry?.assetId ?? ''
+  const preferredAccountId = useSettingsStore((state) => state.defaultPaidFromAssetId)
+  // New expenses start on the user's default account, as long as it is still an active ledger account.
+  const defaultPaidFromId = !initial && preferredAccountId && paidFromAssets.some((asset) => asset.id === preferredAccountId && !asset.archivedAt) ? preferredAccountId : ''
   useLayoutEffect(() => {
     if (open && assetStatus === 'idle') void initializeAssets()
   }, [open, assetStatus, initializeAssets])
@@ -69,9 +72,9 @@ export function useTransactionForm({ open, initial = null, initialDate, linkedOc
     commitmentKey: initial?.plannedExpenseId && initial.plannedOccurrenceDate
       ? `${initial.plannedExpenseId}|${initial.plannedOccurrenceDate}`
       : matchingOccurrence ? `${matchingOccurrence.plannedExpenseId}|${matchingOccurrence.dueDate}` : '',
-    paidFromAssetId,
+    paidFromAssetId: paidFromAssetId || defaultPaidFromId,
   }
-  const { control, handleSubmit, reset, setValue, formState: { errors, isDirty } } = useForm<TransactionFormValues>({
+  const { control, handleSubmit, reset, setValue, getValues, formState: { errors, isDirty } } = useForm<TransactionFormValues>({
     resolver: zodResolver(transactionSchema),
     defaultValues,
     mode: 'onBlur',
@@ -85,6 +88,11 @@ export function useTransactionForm({ open, initial = null, initialDate, linkedOc
     setValidationAttempt(0)
     reset(defaultValues)
   }, [open, initial, initialDate, linkedOccurrence?.plannedExpenseId, linkedOccurrence?.dueDate, paidFromAssetId, reset])
+
+  // Accounts load lazily; fill the default in once they arrive without wiping what the user already typed.
+  useLayoutEffect(() => {
+    if (open && defaultPaidFromId && !getValues('paidFromAssetId')) setValue('paidFromAssetId', defaultPaidFromId)
+  }, [open, defaultPaidFromId, getValues, setValue])
 
   const validationIssues = TRANSACTION_FORM_FIELDS.flatMap(({ name, label }) => {
     const message = errors[name]?.message
@@ -131,6 +139,7 @@ export function useTransactionForm({ open, initial = null, initialDate, linkedOc
     title: initial ? 'Edit expense' : 'Add expense',
     submitLabel: assetStatus === 'loading' && initial ? 'Loading accounts…' : 'Save expense',
     isSubmitDisabled: Boolean(initial && assetStatus !== 'ready'),
+    categoryCreated: (category: Category) => setValue('categoryId', category.id, { shouldValidate: true, shouldDirty: true }),
     linkedOccurrenceChanged: (value: string) => {
       const occurrence = eligibleOccurrences.find((item) => `${item.plannedExpenseId}|${item.dueDate}` === value)
       if (occurrence) setValue('categoryId', occurrence.categoryId, { shouldValidate: true })

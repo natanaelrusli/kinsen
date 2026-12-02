@@ -12,6 +12,7 @@ import { MobileDateField } from '../../shared/components/MobileDateField'
 import { AstryxSelectField, AstryxTextField, CurrencyAmountField } from '../../shared/components/AstryxFields'
 import { formatDate } from '../../shared/format/date'
 import { formatIdr } from '../../shared/format/money'
+import { NewExpenseCategory } from './NewExpenseCategory'
 import { useTransactionForm, type TransactionFormProps } from './useTransactionForm'
 
 /**
@@ -23,7 +24,7 @@ export function TransactionFormSheet(props: TransactionFormProps) {
   const { open, onClose } = props
   const {
     control, onSubmit, validationIssues, validationAttempt, submitError, saving, assetStatus, isDirty, period, today,
-    categories, eligibleOccurrences, paidFromAssets, title, submitLabel, isSubmitDisabled, linkedOccurrenceChanged,
+    categories, eligibleOccurrences, paidFromAssets, title, submitLabel, isSubmitDisabled, linkedOccurrenceChanged, categoryCreated,
   } = useTransactionForm(props)
   const [showMore, setShowMore] = useState(false)
   const errorRef = useRef<HTMLElement | null>(null)
@@ -70,6 +71,7 @@ export function TransactionFormSheet(props: TransactionFormProps) {
                 ))}
               </div>
             )}
+            <NewExpenseCategory onCreated={categoryCreated} />
             {fieldState.error && <p className="field-error" role="alert">{fieldState.error.message}</p>}
           </fieldset>
         )} />

@@ -126,6 +126,11 @@ export type AppPreferences = {
   essentialCategoryIds: string[] | null
   /** Dates the user marked "nothing spent". */
   noSpendDays: string[]
+  /** Account pre-selected as "Paid from" on new expenses; null leaves it unlinked. */
+  defaultPaidFromAssetId: string | null
+  /** Expected average daily spend on Mon-Fri / Sat-Sun, in rupiah; null means no target. */
+  weekdayAverageTarget: number | null
+  weekendAverageTarget: number | null
 }
 
 type SettingsState = AppPreferences & {
@@ -148,6 +153,9 @@ type SettingsState = AppPreferences & {
   setWeeklyPace: (weeklyPace: boolean) => void
   setEssentialCategoryIds: (ids: string[] | null) => void
   markNoSpendDay: (date: string) => void
+  setDefaultPaidFromAssetId: (id: string | null) => void
+  setWeekdayAverageTarget: (amount: number | null) => void
+  setWeekendAverageTarget: (amount: number | null) => void
 }
 
 export const defaultPreferences: AppPreferences = {
@@ -169,6 +177,9 @@ export const defaultPreferences: AppPreferences = {
   weeklyPace: true,
   essentialCategoryIds: null,
   noSpendDays: [],
+  defaultPaidFromAssetId: null,
+  weekdayAverageTarget: null,
+  weekendAverageTarget: null,
 }
 
 const preferencesStorageKey = 'kinsen-preferences'
@@ -203,6 +214,10 @@ function readDashboardSections(value: unknown): DashboardSections {
   return sections
 }
 
+function readAmount(value: unknown): number | null {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : null
+}
+
 function readPreferences(): AppPreferences {
   if (typeof window === 'undefined') return defaultPreferences
   try {
@@ -230,6 +245,9 @@ function readPreferences(): AppPreferences {
       weeklyPace: typeof value.weeklyPace === 'boolean' ? value.weeklyPace : defaultPreferences.weeklyPace,
       essentialCategoryIds: Array.isArray(value.essentialCategoryIds) ? value.essentialCategoryIds.filter((id): id is string => typeof id === 'string') : null,
       noSpendDays: Array.isArray(value.noSpendDays) ? value.noSpendDays.filter((day): day is string => typeof day === 'string').slice(-60) : [],
+      defaultPaidFromAssetId: typeof value.defaultPaidFromAssetId === 'string' && value.defaultPaidFromAssetId ? value.defaultPaidFromAssetId : null,
+      weekdayAverageTarget: readAmount(value.weekdayAverageTarget),
+      weekendAverageTarget: readAmount(value.weekendAverageTarget),
     }
   } catch {
     return defaultPreferences
@@ -268,6 +286,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
       weeklyPace: changes.weeklyPace ?? current.weeklyPace,
       essentialCategoryIds: changes.essentialCategoryIds !== undefined ? changes.essentialCategoryIds : current.essentialCategoryIds,
       noSpendDays: changes.noSpendDays ?? current.noSpendDays,
+      defaultPaidFromAssetId: changes.defaultPaidFromAssetId !== undefined ? changes.defaultPaidFromAssetId : current.defaultPaidFromAssetId,
+      weekdayAverageTarget: changes.weekdayAverageTarget !== undefined ? changes.weekdayAverageTarget : current.weekdayAverageTarget,
+      weekendAverageTarget: changes.weekendAverageTarget !== undefined ? changes.weekendAverageTarget : current.weekendAverageTarget,
     }
     set({ ...changes, persistenceStatus: savePreferences(preferences) ? 'saved' : 'error' })
   }
@@ -291,6 +312,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
     setWeeklyPace: (weeklyPace) => update({ weeklyPace }),
     setEssentialCategoryIds: (essentialCategoryIds) => update({ essentialCategoryIds }),
     markNoSpendDay: (date) => { const days = get().noSpendDays; if (!days.includes(date)) update({ noSpendDays: [...days, date].slice(-60) }) },
+    setDefaultPaidFromAssetId: (defaultPaidFromAssetId) => update({ defaultPaidFromAssetId }),
+    setWeekdayAverageTarget: (amount) => update({ weekdayAverageTarget: readAmount(amount) }),
+    setWeekendAverageTarget: (amount) => update({ weekendAverageTarget: readAmount(amount) }),
     setSidebarWidth: (sidebarWidth) => update({ sidebarWidth }),
     setMobileNavIds: (mobileNavIds) => update({ mobileNavIds: readMobileNavIds(mobileNavIds) }),
   }

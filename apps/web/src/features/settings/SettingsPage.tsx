@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Icon, type IconName } from '../../shared/components/Icon'
 import { backdropStyleOptions, cheerToneOptions, colorModeOptions, cornerStyleOptions, dashboardSectionOptions, headingStyleOptions, maxMobileNavItems, moneyStyleOptions, sidebarWidthOptions, surfaceStyleOptions, themeColorOptions, useSettingsStore } from '../../shared/state/settings-store'
+import { DefaultAccountSettings, SpendingAverageSettings } from './ExpenseSettings'
 import { MobileNavEditor } from './MobileNavEditor'
 import { BankEmailSettings } from './BankEmailSettings'
 import { ExportSettings } from '../export/ExportSettings'
@@ -27,6 +28,7 @@ const categoryGroups: { heading: string; items: SettingsCategory[] }[] = [
   { heading: 'Workspace', items: [
     { value: 'layout', label: 'Layout & motion', description: 'Adjust spacing and interaction effects.', icon: 'settings' },
     { value: 'dashboard', label: 'Dashboard', description: 'Choose the sections on your Overview.', icon: 'overview' },
+    { value: 'expenses', label: 'Expenses', description: 'Choose the account new expenses are paid from.', icon: 'wallet' },
     { value: 'calendar', label: 'Calendar', description: 'Set up your preferred calendar week.', icon: 'calendar' },
     { value: 'mobile-nav', label: 'Mobile navigation', description: 'Pick the pages pinned to the bottom bar.', icon: 'settings' },
   ] },
@@ -384,6 +386,10 @@ export function SettingsPage() {
               <Button label="View dashboard" variant="secondary" href="/" />
             </Stack>
           )}
+
+          {category.value === 'dashboard' && <SpendingAverageSettings />}
+
+          {category.value === 'expenses' && <DefaultAccountSettings />}
 
           {category.value === 'mobile-nav' && (
             <Stack className="settings-group" gap={3}>

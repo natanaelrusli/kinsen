@@ -17,7 +17,7 @@ import { TransactionForm } from '../transactions/TransactionForm'
 import { TransactionRow } from '../transactions/TransactionRow'
 import { useUndoableTransactionDelete } from '../transactions/useUndoableTransactionDelete'
 import { useBudgetStore } from '../../shared/state/budget-store'
-import { calculateFinancialPosition, summarizeSubscriptions } from '@kinsen/budget-domain'
+import { calculateFinancialPosition, spendingAverages, summarizeSubscriptions, type DayTypeAverage } from '@kinsen/budget-domain'
 import { localToday } from '../../shared/format/date'
 import { useAssetStore } from '../../shared/state/asset-store'
 import { useSettingsStore } from '../../shared/state/settings-store'
@@ -28,6 +28,19 @@ import { CategoryIcon } from '../../shared/components/CategoryIcon'
 import { OverBudgetRecovery } from './OverBudgetRecovery'
 import { SafeToSpendExplainer } from './SafeToSpendExplainer'
 import { WeeklyPaceCard } from './WeeklyPaceCard'
+function AverageMetric({ label, average, target }: { label: string; average: DayTypeAverage; target: number | null }) {
+  const difference = target === null ? 0 : average.average - target
+  return (
+    <article>
+      <span>{label}</span>
+      <strong>{average.days === 0 ? '–' : formatIdr(average.average)}</strong>
+      {target === null
+        ? <span>{average.days === 0 ? 'No days yet' : `per day · ${average.days} ${average.days === 1 ? 'day' : 'days'}`}</span>
+        : <span className={average.days > 0 ? difference > 0 ? 'average-over' : 'average-under' : undefined}>{average.days === 0 ? `Target ${formatIdr(target)}` : difference > 0 ? `${formatIdr(difference)} over ${formatIdr(target)} target` : `${formatIdr(-difference)} under ${formatIdr(target)} target`}</span>}
+    </article>
+  )
+}
+
 const healthCopy = {
   ON_TRACK: { label: 'On track', detail: 'Your reserve and current plans fit inside this period.', icon: 'check' as const },
   AT_RISK: { label: 'Needs attention', detail: 'Spending and unpaid commitments are using protected room.', icon: 'warning' as const },
@@ -50,6 +63,9 @@ export function DashboardPage() {
   const dashboardSections = useSettingsStore((state) => state.dashboardSections)
   const assetPosition = useMemo(() => calculateFinancialPosition(assetData, overview?.today ?? localToday()), [assetData, overview?.today])
   const subscriptionSummary = useMemo(() => snapshot && overview ? summarizeSubscriptions(snapshot, overview.today) : null, [snapshot, overview])
+  const weekdayTarget = useSettingsStore((state) => state.weekdayAverageTarget)
+  const weekendTarget = useSettingsStore((state) => state.weekendAverageTarget)
+  const averages = useMemo(() => snapshot && overview ? spendingAverages(snapshot, overview.today) : null, [snapshot, overview])
   const hasActiveLiabilities = assetData.liabilities.some((liability) => !liability.archivedAt)
   const navigate = useNavigate()
   const [formOpen, setFormOpen] = useState(false)
@@ -106,6 +122,12 @@ export function DashboardPage() {
           <article><span>Still to pay</span><strong>{formatIdr(overview.outstandingCommitments)}</strong><span>{overview.upcomingCommitments.filter((item) => item.outstandingAmount > 0).length} commitments</span></article>
           <article><span>Due in 7 days</span><strong>{formatIdr(subscriptionSummary.upcoming7Days.reduce((sum, item) => sum + item.outstandingAmount, 0))}</strong><span>Subscription renewals</span></article>
         </div>
+        {averages && <div className="dashboard-assets-metrics dashboard-average-metrics" role="group" aria-label="Average daily spending">
+          <AverageMetric label="Average per day" average={averages.overall} target={null} />
+          <AverageMetric label="Weekday average" average={averages.weekday} target={weekdayTarget} />
+          <AverageMetric label="Weekend average" average={averages.weekend} target={weekendTarget} />
+        </div>}
+        <p className="dashboard-assets-note">Averages count every day of this period so far, including days with no spending. <Link color="inherit" href="/settings?section=dashboard">Set daily targets</Link></p>
       </section>}
       {dashboardSections.assets && assetStatus === 'ready' && <section className="section-block dashboard-assets-summary" aria-labelledby="dashboard-assets-title">
         <div className="section-heading"><div><p className="eyebrow">FINANCIAL POSITION</p><h2 id="dashboard-assets-title">Your assets</h2><p className="dashboard-assets-note">Separate from Safe to Spend Today.</p></div><Link className="text-link" color="inherit" href="/assets">View assets <Icon name="arrow" size={15} /></Link></div>

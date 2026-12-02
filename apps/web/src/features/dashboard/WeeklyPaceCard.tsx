@@ -17,28 +17,38 @@ const statusLabel: Record<PaceStatus, string> = {
   outside: 'before this budget period',
 }
 
-const zones = [{ min: 75, label: 'Strong' }, { min: 40, label: 'Steady' }, { min: 0, label: 'Building' }]
-const zoneFor = (health: number) => zones.find((zone) => health >= zone.min)!.label
+const zones = [
+  { min: 75, max: 100, label: 'Strong', tone: 'strong' },
+  { min: 40, max: 75, label: 'Steady', tone: 'steady' },
+  { min: 0, max: 40, label: 'Building', tone: 'building' },
+] as const
+const zoneFor = (health: number) => zones.find((zone) => health >= zone.min)!
+const ARC = 'M 12 62 A 48 48 0 0 1 108 62'
 
-/** Half-circle health meter. The arc fills and the needle swings from empty on first render. */
+/** Half-circle health meter with three labelled zones. The arc fills and the needle swings from empty on first render. */
 function HealthGauge({ health }: { health: number | null }) {
   const [shown, setShown] = useState(0)
   useEffect(() => {
     const frame = requestAnimationFrame(() => setShown(health ?? 0))
     return () => cancelAnimationFrame(frame)
   }, [health])
-  const label = health === null ? 'Spending health: not enough days logged yet' : `Spending health ${health} out of 100, ${zoneFor(health)}`
+  const zone = health === null ? null : zoneFor(health)
+  const label = health === null ? 'Spending health: not enough days logged yet' : `Spending health ${health} out of 100, ${zone!.label}`
   return (
-    <Stack align="center" gap={1} className="health-gauge">
-      <svg viewBox="0 0 120 70" role="img" aria-label={label} className="health-gauge-svg">
-        <path d="M 10 60 A 50 50 0 0 1 110 60" pathLength={100} className="health-gauge-track" />
-        <path d="M 10 60 A 50 50 0 0 1 110 60" pathLength={100} className="health-gauge-fill" style={{ strokeDasharray: `${shown} 100` }} />
+    <Stack align="center" gap={1} className={`health-gauge${zone ? ` is-${zone.tone}` : ''}`}>
+      <svg viewBox="0 0 120 72" role="img" aria-label={label} className="health-gauge-svg">
+        {zones.slice().reverse().map((item) => (
+          <path key={item.tone} d={ARC} pathLength={100} className={`health-gauge-zone zone-${item.tone}`}
+            style={{ strokeDasharray: `${item.max - item.min - 1.5} 100`, strokeDashoffset: -(item.min + 0.75) }} />
+        ))}
+        <path d={ARC} pathLength={100} className="health-gauge-fill" style={{ strokeDasharray: `${shown} 100` }} />
         <g className="health-gauge-needle" style={{ transform: `rotate(${shown * 1.8 - 90}deg)` }}>
-          <path d="M 60 60 L 60 22" className="health-gauge-stem" />
-          <circle cx="60" cy="60" r="4" className="health-gauge-hub" />
+          <path d="M 60 62 L 60 24" className="health-gauge-stem" />
+          <circle cx="60" cy="62" r="4.5" className="health-gauge-hub" />
         </g>
       </svg>
-      <Text type="label">{health === null ? 'HEALTH' : `${health} · ${zoneFor(health).toUpperCase()}`}</Text>
+      <span className="health-gauge-value" aria-hidden="true">{health === null ? '–' : health}</span>
+      <Text type="label">{zone ? zone.label.toUpperCase() : 'SPENDING HEALTH'}</Text>
     </Stack>
   )
 }
