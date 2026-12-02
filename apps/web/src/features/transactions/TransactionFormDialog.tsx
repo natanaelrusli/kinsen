@@ -3,13 +3,14 @@ import { DialogForm, DialogFormSection } from '../../shared/components/DialogFor
 import { AstryxDateField, CurrencyAmountField, AstryxSelectField, AstryxTextField } from '../../shared/components/AstryxFields'
 import { formatDate } from '../../shared/format/date'
 import { formatIdr } from '../../shared/format/money'
+import { NewExpenseCategory } from './NewExpenseCategory'
 import { useTransactionForm, type TransactionFormProps } from './useTransactionForm'
 
 export function TransactionFormDialog(props: TransactionFormProps) {
   const { open, onClose } = props
   const {
     control, onSubmit, validationIssues, validationAttempt, submitError, saving, assetStatus, initial, period,
-    categories, eligibleOccurrences, paidFromAssets, title, submitLabel, isSubmitDisabled, linkedOccurrenceChanged,
+    categories, eligibleOccurrences, paidFromAssets, title, submitLabel, isSubmitDisabled, linkedOccurrenceChanged, categoryCreated,
   } = useTransactionForm(props)
 
   return (
@@ -43,6 +44,7 @@ export function TransactionFormDialog(props: TransactionFormProps) {
           />
           <AstryxDateField control={control} name="date" label="Date" min={period?.startDate} max={period?.endDate} className="field" />
         </Grid>
+        <NewExpenseCategory onCreated={categoryCreated} />
       </DialogFormSection>
 
       <DialogFormSection title="Optional links" description="Connect this expense to a planned bill or a tracked cash account if needed.">
