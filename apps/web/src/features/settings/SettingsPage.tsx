@@ -5,7 +5,7 @@ import { Button } from '@astryxdesign/core/Button'
 import { Stack } from '@astryxdesign/core/Stack'
 import { Heading, Text } from '@astryxdesign/core/Text'
 import type { KeyboardEvent } from 'react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Icon, type IconName } from '../../shared/components/Icon'
 import { backdropStyleOptions, cheerToneOptions, colorModeOptions, cornerStyleOptions, dashboardSectionOptions, headingStyleOptions, maxMobileNavItems, moneyStyleOptions, sidebarWidthOptions, surfaceStyleOptions, themeColorOptions, useSettingsStore } from '../../shared/state/settings-store'
@@ -13,6 +13,8 @@ import { MobileNavEditor } from './MobileNavEditor'
 import { BankEmailSettings } from './BankEmailSettings'
 import { ExportSettings } from '../export/ExportSettings'
 import { formatIdr } from '../../shared/format/money'
+import { useBudgetStore } from '../../shared/state/budget-store'
+import { defaultEssentialIds } from '@kinsen/budget-domain'
 
 type SettingsCategory = { value: string; label: string; description: string; icon: IconName }
 
@@ -29,6 +31,7 @@ const categoryGroups: { heading: string; items: SettingsCategory[] }[] = [
     { value: 'mobile-nav', label: 'Mobile navigation', description: 'Pick the pages pinned to the bottom bar.', icon: 'settings' },
   ] },
   { heading: 'Feedback', items: [
+    { value: 'pace', label: 'Weekly pace', description: 'A gentle weekly view of days within your daily number.', icon: 'activity' },
     { value: 'celebrations', label: 'Celebrations', description: 'Little bursts and messages when you save an expense.', icon: 'check' },
   ] },
   { heading: 'Data', items: [
@@ -101,6 +104,13 @@ export function SettingsPage() {
   const setCheerTone = useSettingsStore((state) => state.setCheerTone)
   const sidebarWidth = useSettingsStore((state) => state.sidebarWidth)
   const setSidebarWidth = useSettingsStore((state) => state.setSidebarWidth)
+  const weeklyPaceOn = useSettingsStore((state) => state.weeklyPace)
+  const setWeeklyPace = useSettingsStore((state) => state.setWeeklyPace)
+  const essentialIds = useSettingsStore((state) => state.essentialCategoryIds)
+  const setEssentialIds = useSettingsStore((state) => state.setEssentialCategoryIds)
+  const budgetSnapshot = useBudgetStore((state) => state.snapshot)
+  const budgetCategories = useMemo(() => budgetSnapshot?.categories ?? [], [budgetSnapshot])
+  const effectiveEssential = essentialIds ?? defaultEssentialIds(budgetCategories)
   const celebrateOnSave = useSettingsStore((state) => state.celebrateOnSave)
   const setCelebrateOnSave = useSettingsStore((state) => state.setCelebrateOnSave)
   const selectedTheme = themeColorOptions.find((option) => option.value === themeColor) ?? themeColorOptions[0]
@@ -300,6 +310,26 @@ export function SettingsPage() {
                     </button>
                   ))}
                 </Stack>
+              </Stack>
+            </Stack>
+          )}
+
+          {category.value === 'pace' && (
+            <Stack gap={6}>
+              <Stack className="settings-group" gap={3}>
+                <Heading level={3}>Weekly pace</Heading>
+                <Switch label="Show weekly pace on Overview" description="Counts the days you stayed within that morning’s safe-to-spend number. It never shows a lost streak." labelPosition="start" labelSpacing="spread"
+                  value={weeklyPaceOn} onChange={setWeeklyPace} className="settings-toggle-row" />
+              </Stack>
+              <Stack className="settings-group" gap={3}>
+                <Heading level={3}>Essentials</Heading>
+                <Text>Essential categories never count for or against your pace, so cutting groceries or skipping a bill is never rewarded.</Text>
+                {budgetCategories.map((item) => (
+                  <Switch key={item.id} label={item.name} labelPosition="start" labelSpacing="spread" className="settings-toggle-row"
+                    value={effectiveEssential.includes(item.id)}
+                    onChange={(essential) => setEssentialIds(essential ? [...new Set([...effectiveEssential, item.id])] : effectiveEssential.filter((id) => id !== item.id))} />
+                ))}
+                {essentialIds !== null && <Button label="Use suggested essentials" variant="secondary" size="sm" type="button" onClick={() => setEssentialIds(null)} />}
               </Stack>
             </Stack>
           )}

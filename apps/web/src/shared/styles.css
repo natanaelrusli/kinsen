@@ -1317,3 +1317,46 @@ a:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
 .reports-facts dd { margin: 0; font-weight: var(--font-weight-semibold); font-variant-numeric: tabular-nums; }
 .reports-facts dd.is-late { color: var(--rust); }
 @media (max-width: 640px) { .reports-bar-row { grid-template-columns: minmax(0, 1fr) auto; } .reports-bar-track { grid-column: 1 / -1; order: 3; } }
+
+/* Safe to spend explainer */
+.safe-explainer { position: relative; z-index: 1; margin-bottom: var(--spacing-3); }
+.safe-explainer > summary { cursor: pointer; width: fit-content; color: var(--color-text-inverse-secondary); font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); text-decoration: underline; text-underline-offset: var(--spacing-1); }
+.safe-explainer-body { margin-top: var(--spacing-3); padding: var(--spacing-3) var(--spacing-4); border: 1px solid var(--color-border-inverse); border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-text-inverse) 6%, transparent); }
+.safe-explainer-rows { margin: 0; }
+.safe-explainer-row { padding: var(--spacing-1) 0; font-size: var(--font-size-sm); }
+.safe-explainer-row dt { display: grid; color: var(--color-text-inverse-secondary); }
+.safe-explainer-row dt small { color: var(--color-text-inverse-muted); }
+.safe-explainer-row dd { margin: 0; color: var(--color-text-inverse); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.safe-explainer-row.is-total { margin-top: var(--spacing-1); padding-top: var(--spacing-2); border-top: 1px solid var(--color-border-inverse); font-weight: var(--font-weight-semibold); }
+.safe-explainer-note { margin: 0; color: var(--color-text-inverse-muted); }
+
+/* Weekly pace */
+.weekly-pace { margin-top: var(--spacing-4); }
+.weekly-pace-badge { display: inline-flex; align-items: center; gap: var(--spacing-1); padding: var(--spacing-1) var(--spacing-3); border-radius: var(--radius-full); background: var(--green-soft); color: var(--green); font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); white-space: nowrap; }
+.weekly-pace-days { margin: 0; padding: 0; list-style: none; }
+.weekly-pace-day { display: grid; flex: 1 1 0; justify-items: center; gap: var(--spacing-1); min-width: 0; }
+.weekly-pace-dot { width: var(--spacing-7); height: var(--spacing-7); border: 2px solid var(--line); border-radius: var(--radius-full); background: transparent; }
+.weekly-pace-day.is-on-pace .weekly-pace-dot { border-color: var(--green); background: var(--green); }
+.weekly-pace-day.is-off-pace .weekly-pace-dot { border-color: var(--muted); background: var(--surface-soft); }
+.weekly-pace-day.is-today .weekly-pace-dot { border-style: dashed; border-color: var(--green); }
+.weekly-pace-day.is-outside .weekly-pace-dot { border-style: dotted; opacity: .5; }
+.weekly-pace-name { color: var(--muted); font-size: var(--font-size-sm); }
+.weekly-pace-foot { flex-wrap: wrap; }
+
+.health-gauge { flex: none; }
+.health-gauge-svg { width: calc(var(--spacing-8) * 3); height: auto; overflow: visible; }
+.health-gauge-track, .health-gauge-fill { fill: none; stroke-width: 10; stroke-linecap: round; }
+.health-gauge-track { stroke: var(--line); }
+.health-gauge-fill { stroke: var(--green); transition: stroke-dasharray 1.1s cubic-bezier(.2, .8, .2, 1); }
+.health-gauge-needle { transform-origin: 60px 60px; transition: transform 1.1s cubic-bezier(.34, 1.4, .64, 1); }
+.health-gauge-stem { stroke: var(--text); stroke-width: 3; stroke-linecap: round; }
+.health-gauge-hub { fill: var(--text); }
+.streak-flame { width: var(--spacing-8); height: var(--spacing-8); fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-linejoin: round; transform-origin: 50% 90%; }
+.streak-flame.level-1, .streak-flame.level-2, .streak-flame.level-3 { fill: var(--green); stroke: var(--green); animation: streak-flicker 2.4s ease-in-out infinite; }
+.streak-flame.level-2 { transform: scale(1.12); }
+.streak-flame.level-3 { transform: scale(1.25); }
+@keyframes streak-flicker { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.06) rotate(-2deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .health-gauge-fill, .health-gauge-needle { transition: none; }
+  .streak-flame { animation: none !important; }
+}
