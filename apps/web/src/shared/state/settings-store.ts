@@ -120,6 +120,12 @@ export type AppPreferences = {
   celebrateOnSave: boolean
   sidebarWidth: SidebarWidth
   mobileNavIds: string[]
+  /** Weekly pace card on the dashboard. */
+  weeklyPace: boolean
+  /** Categories excluded from pace; null uses sensible defaults. */
+  essentialCategoryIds: string[] | null
+  /** Dates the user marked "nothing spent". */
+  noSpendDays: string[]
 }
 
 type SettingsState = AppPreferences & {
@@ -139,6 +145,9 @@ type SettingsState = AppPreferences & {
   setCelebrateOnSave: (celebrateOnSave: boolean) => void
   setSidebarWidth: (sidebarWidth: SidebarWidth) => void
   setMobileNavIds: (mobileNavIds: string[]) => void
+  setWeeklyPace: (weeklyPace: boolean) => void
+  setEssentialCategoryIds: (ids: string[] | null) => void
+  markNoSpendDay: (date: string) => void
 }
 
 export const defaultPreferences: AppPreferences = {
@@ -157,6 +166,9 @@ export const defaultPreferences: AppPreferences = {
   celebrateOnSave: true,
   sidebarWidth: 'default',
   mobileNavIds: [...defaultMobileNavIds],
+  weeklyPace: true,
+  essentialCategoryIds: null,
+  noSpendDays: [],
 }
 
 const preferencesStorageKey = 'kinsen-preferences'
@@ -215,6 +227,9 @@ function readPreferences(): AppPreferences {
       celebrateOnSave: typeof value.celebrateOnSave === 'boolean' ? value.celebrateOnSave : defaultPreferences.celebrateOnSave,
       sidebarWidth: optionValue<SidebarWidth>(value.sidebarWidth, sidebarWidthOptions, defaultPreferences.sidebarWidth),
       mobileNavIds: readMobileNavIds(value.mobileNavIds),
+      weeklyPace: typeof value.weeklyPace === 'boolean' ? value.weeklyPace : defaultPreferences.weeklyPace,
+      essentialCategoryIds: Array.isArray(value.essentialCategoryIds) ? value.essentialCategoryIds.filter((id): id is string => typeof id === 'string') : null,
+      noSpendDays: Array.isArray(value.noSpendDays) ? value.noSpendDays.filter((day): day is string => typeof day === 'string').slice(-60) : [],
     }
   } catch {
     return defaultPreferences
@@ -250,6 +265,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
       celebrateOnSave: changes.celebrateOnSave ?? current.celebrateOnSave,
       sidebarWidth: changes.sidebarWidth ?? current.sidebarWidth,
       mobileNavIds: changes.mobileNavIds ?? current.mobileNavIds,
+      weeklyPace: changes.weeklyPace ?? current.weeklyPace,
+      essentialCategoryIds: changes.essentialCategoryIds !== undefined ? changes.essentialCategoryIds : current.essentialCategoryIds,
+      noSpendDays: changes.noSpendDays ?? current.noSpendDays,
     }
     set({ ...changes, persistenceStatus: savePreferences(preferences) ? 'saved' : 'error' })
   }
@@ -270,6 +288,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
     setBackdropStyle: (backdropStyle) => update({ backdropStyle }),
     setCheerTone: (cheerTone) => update({ cheerTone }),
     setCelebrateOnSave: (celebrateOnSave) => update({ celebrateOnSave }),
+    setWeeklyPace: (weeklyPace) => update({ weeklyPace }),
+    setEssentialCategoryIds: (essentialCategoryIds) => update({ essentialCategoryIds }),
+    markNoSpendDay: (date) => { const days = get().noSpendDays; if (!days.includes(date)) update({ noSpendDays: [...days, date].slice(-60) }) },
     setSidebarWidth: (sidebarWidth) => update({ sidebarWidth }),
     setMobileNavIds: (mobileNavIds) => update({ mobileNavIds: readMobileNavIds(mobileNavIds) }),
   }

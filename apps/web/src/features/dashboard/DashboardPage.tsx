@@ -26,6 +26,8 @@ import { useGoldPriceRefresh } from '../assets/useGoldPriceRefresh'
 import { GoldValueStatus, valuationOrder } from '../assets/GoldValueDetails'
 import { CategoryIcon } from '../../shared/components/CategoryIcon'
 import { OverBudgetRecovery } from './OverBudgetRecovery'
+import { SafeToSpendExplainer } from './SafeToSpendExplainer'
+import { WeeklyPaceCard } from './WeeklyPaceCard'
 const healthCopy = {
   ON_TRACK: { label: 'On track', detail: 'Your reserve and current plans fit inside this period.', icon: 'check' as const },
   AT_RISK: { label: 'Needs attention', detail: 'Spending and unpaid commitments are using protected room.', icon: 'warning' as const },
@@ -79,6 +81,7 @@ export function DashboardPage() {
           <div className="safe-card-top"><span className="safe-kicker"><span className="safe-indicator" />Safe to spend today</span><Link color="inherit" href="/budget" aria-label="Review budget period"><Icon name="external" size={17} /></Link></div>
           <h2 id="safe-title">{formatIdr(overview.safeToSpendToday)}</h2>
           <p>Without touching your reserve or money already promised{subscriptionReserved > 0 ? <>, including <strong>{formatIdr(subscriptionReserved)}</strong> of unpaid subscriptions</> : null}.</p>
+          <SafeToSpendExplainer overview={overview} />
           <div className="safe-card-bottom"><span><Icon name="calendar" size={15} />{overview.remainingDays} {overview.remainingDays === 1 ? 'day' : 'days'} left in this period</span><span>{period ? `${formatDate(period.startDate, { day: 'numeric', month: 'short' })} – ${formatDate(period.endDate, { day: 'numeric', month: 'short' })}` : 'Set a budget period'}</span></div>
         </section>
         <section className={`health-card health-${overview.health.toLowerCase().replace('_', '-')}`} aria-labelledby="health-title">
@@ -88,6 +91,7 @@ export function DashboardPage() {
         </section>
       </div>
       {overview.health === 'OVER_BUDGET' && <OverBudgetRecovery overview={overview} />}
+      <WeeklyPaceCard snapshot={snapshot} today={overview.today} />
 
       {dashboardSections.summary && <section className="stat-grid three-stats dashboard-stats" aria-label="Budget summary">
         <article className="stat-card"><span className="stat-label">Actual spending</span><strong>{formatIdr(overview.actualSpent)}</strong><span className="stat-detail">{period ? `of ${formatIdr(period.totalAmount)} total` : 'This period'}</span><ProgressBar className="app-progress-bar" value={period ? overview.actualSpent / period.totalAmount * 100 : 0} label="Actual spending as a portion of total budget" style={{'--color-accent': 'var(--green)'} as CSSProperties} isLabelHidden /></article>
