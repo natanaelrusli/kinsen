@@ -104,3 +104,85 @@ describe('gold refresh lifecycle', () => {
     expect(useAssetStore.getState().goldPrices.logammulia!.quotes[0]!.sellPrice).toBe(150)
   })
 })
+
+describe('replaceAll (restore)', () => {
+  const data = {
+    assets: [{ id: 'bank', name: 'Bank', type: 'BANK_ACCOUNT', institution: 'BCA', nativeCurrency: 'IDR', balanceMode: 'LEDGER', createdAt: '2024-01-01' } as AssetAccount],
+    assetEntries: [{ id: 'open', assetId: 'bank', date: '2024-01-01', kind: 'OPENING_BALANCE' as const, amountMinor: 100 }],
+    valuations: [], liabilities: [], liabilityEntries: [],
+  }
+
+  it('overwrites the server copy using its current revision and keeps revision keys consistent', async () => {
+    window.localStorage.setItem('kinsen-assets-revision', '2')
+    window.localStorage.setItem('kinsen-assets-dirty', '1')
+    vi.spyOn(BudgetApiClient.prototype, 'getAssets').mockResolvedValue({ revision: 7, data: { ...data, assets: [], assetEntries: [], liabilities: [{ id: 'stale-loan' } as never], liabilityEntries: [] } })
+    const put = vi.spyOn(BudgetApiClient.prototype, 'putAssets').mockResolvedValue({ revision: 8 })
+    await useAssetStore.getState().replaceAll(data)
+    expect(put).toHaveBeenCalledTimes(1)
+    expect(put).toHaveBeenCalledWith(data, 7)
+    expect((await budgetRepository.getAssetData()).assets.map(item => item.id)).toEqual(['bank'])
+    expect((await budgetRepository.getAssetData()).liabilities).toEqual([])
+    expect(useAssetStore.getState().data).toEqual(data)
+    expect(window.localStorage.getItem('kinsen-assets-revision')).toBe('8')
+    expect(window.localStorage.getItem('kinsen-assets-dirty')).toBeNull()
+  })
+
+  it('throws and leaves local data untouched when the server write fails', async () => {
+    vi.spyOn(BudgetApiClient.prototype, 'getAssets').mockResolvedValue({ revision: 1, data: null })
+    vi.spyOn(BudgetApiClient.prototype, 'putAssets').mockRejectedValue(new Error('server down'))
+    await expect(useAssetStore.getState().replaceAll(data)).rejects.toThrow('server down')
+    expect((await budgetRepository.getAssetData()).assets).toEqual([])
+  })
+
+  it('retries once against the fresh revision after a 409', async () => {
+    const { BudgetApiError } = await import('../../infrastructure/api/budget-api-client')
+    const get = vi.spyOn(BudgetApiClient.prototype, 'getAssets').mockResolvedValueOnce({ revision: 3, data: null }).mockResolvedValueOnce({ revision: 4, data: null })
+    const put = vi.spyOn(BudgetApiClient.prototype, 'putAssets').mockRejectedValueOnce(new BudgetApiError(409, 'CONFLICT', 'stale')).mockResolvedValueOnce({ revision: 5 })
+    await useAssetStore.getState().replaceAll(data)
+    expect(get).toHaveBeenCalledTimes(2)
+    expect(put.mock.calls.map(call => call[1])).toEqual([3, 4])
+  })
+})
+
+describe('asset sync against an emptied server', () => {
+  const local = {
+    assets: [{ id: 'old', name: 'Old', type: 'BANK_ACCOUNT', institution: 'BCA', nativeCurrency: 'IDR', balanceMode: 'LEDGER', createdAt: '2024-01-01' } as AssetAccount],
+    assetEntries: [{ id: 'old-open', assetId: 'old', date: '2024-01-01', kind: 'OPENING_BALANCE' as const, amountMinor: 100 }],
+    valuations: [], liabilities: [], liabilityEntries: [],
+  }
+  beforeEach(async () => {
+    window.localStorage.clear()
+    await budgetRepository.replaceAssetData(local)
+  })
+  afterEach(() => window.localStorage.clear())
+
+  it('uploads existing local data to a brand-new server (revision 0), as before', async () => {
+    vi.spyOn(BudgetApiClient.prototype, 'getAssets').mockResolvedValue({ revision: 0, data: null })
+    const put = vi.spyOn(BudgetApiClient.prototype, 'putAssets').mockResolvedValue({ revision: 1 })
+    await useAssetStore.getState().initialize()
+    expect(put).toHaveBeenCalledWith(local, 0)
+    expect((await budgetRepository.getAssetData()).assets).toHaveLength(1)
+  })
+
+  it('adopts a reset server (revision > 0, no data) on a clean device instead of uploading its old copy', async () => {
+    window.localStorage.setItem('kinsen-assets-revision', '3')
+    vi.spyOn(BudgetApiClient.prototype, 'getAssets').mockResolvedValue({ revision: 5, data: null })
+    const put = vi.spyOn(BudgetApiClient.prototype, 'putAssets').mockResolvedValue({ revision: 6 })
+    await useAssetStore.getState().initialize()
+    expect(put).not.toHaveBeenCalled()
+    expect((await budgetRepository.getAssetData()).assets).toEqual([])
+    expect(useAssetStore.getState().data.assets).toEqual([])
+    expect(window.localStorage.getItem('kinsen-assets-revision')).toBe('5')
+    expect(window.localStorage.getItem('kinsen-assets-dirty')).toBeNull()
+  })
+
+  it('keeps the existing behaviour for a dirty device: its edits are uploaded', async () => {
+    window.localStorage.setItem('kinsen-assets-revision', '3')
+    window.localStorage.setItem('kinsen-assets-dirty', '1')
+    vi.spyOn(BudgetApiClient.prototype, 'getAssets').mockResolvedValue({ revision: 5, data: null })
+    const put = vi.spyOn(BudgetApiClient.prototype, 'putAssets').mockResolvedValue({ revision: 6 })
+    await useAssetStore.getState().initialize()
+    expect(put).toHaveBeenCalledWith(local, 5)
+    expect((await budgetRepository.getAssetData()).assets).toHaveLength(1)
+  })
+})

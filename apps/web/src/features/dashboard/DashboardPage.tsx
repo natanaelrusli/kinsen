@@ -3,6 +3,7 @@ import { Card } from '@astryxdesign/core/Card'
 import { ProgressBar } from '@astryxdesign/core/ProgressBar'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Stack } from '@astryxdesign/core/Stack'
+import { Text } from '@astryxdesign/core/Text'
 import { useMemo, useState, type CSSProperties } from 'react'
 import { Link } from '@astryxdesign/core/Link'
 import { useNavigate } from 'react-router-dom'
@@ -26,7 +27,9 @@ import { useGoldPriceRefresh } from '../assets/useGoldPriceRefresh'
 import { GoldValueStatus, valuationOrder } from '../assets/GoldValueDetails'
 import { CategoryIcon } from '../../shared/components/CategoryIcon'
 import { OverBudgetRecovery } from './OverBudgetRecovery'
+import { ExplainerDialog } from '../../shared/components/ExplainerDialog'
 import { SafeToSpendExplainer } from './SafeToSpendExplainer'
+import { NeedsAttentionCard } from './NeedsAttentionCard'
 import { WeeklyPaceCard } from './WeeklyPaceCard'
 function AverageMetric({ label, average, target }: { label: string; average: DayTypeAverage; target: number | null }) {
   const difference = target === null ? 0 : average.average - target
@@ -37,6 +40,7 @@ function AverageMetric({ label, average, target }: { label: string; average: Day
       {target === null
         ? <span>{average.days === 0 ? 'No days yet' : `per day · ${average.days} ${average.days === 1 ? 'day' : 'days'}`}</span>
         : <span className={average.days > 0 ? difference > 0 ? 'average-over' : 'average-under' : undefined}>{average.days === 0 ? `Target ${formatIdr(target)}` : difference > 0 ? `${formatIdr(difference)} over ${formatIdr(target)} target` : `${formatIdr(-difference)} under ${formatIdr(target)} target`}</span>}
+      {average.commitmentSpent > 0 && <span className="average-everyday"><strong>{formatIdr(average.everydayAverage)}</strong> without commitments</span>}
     </article>
   )
 }
@@ -107,6 +111,7 @@ export function DashboardPage() {
         </section>
       </div>
       {overview.health === 'OVER_BUDGET' && <OverBudgetRecovery overview={overview} />}
+      {dashboardSections.attention && <NeedsAttentionCard />}
       <WeeklyPaceCard snapshot={snapshot} today={overview.today} />
 
       {dashboardSections.summary && <section className="stat-grid three-stats dashboard-stats" aria-label="Budget summary">
@@ -127,7 +132,21 @@ export function DashboardPage() {
           <AverageMetric label="Weekday average" average={averages.weekday} target={weekdayTarget} />
           <AverageMetric label="Weekend average" average={averages.weekend} target={weekendTarget} />
         </div>}
-        <p className="dashboard-assets-note">Averages count every day of this period so far, including days with no spending. <Link color="inherit" href="/settings?section=dashboard">Set daily targets</Link></p>
+        <p className="dashboard-assets-note">
+          {averages && averages.overall.commitmentSpent > 0
+            ? <>Averages include <strong>{formatIdr(averages.overall.commitmentSpent)}</strong> paid toward commitments; “without commitments” shows your everyday pace. </>
+            : <>No commitment payments this period, so these averages are all everyday spending.</>}
+        </p>
+        <ExplainerDialog triggerLabel="How are these calculated?" title="How are these calculated?" description="Daily averages for this budget period.">
+            <Stack gap={3}>
+              <Text type="supporting">Every day of the period so far counts, including days with no spending. Weekday and weekend averages split those days by type.</Text>
+              <Text type="supporting">{averages && averages.overall.commitmentSpent > 0
+                ? `Paying a commitment such as a bill or subscription adds to the day it was paid, which can make that day look expensive. ${formatIdr(averages.overall.commitmentSpent)} of your spending this period was commitment payments. The “without commitments” figures leave those out so they show your everyday pace.`
+                : 'Commitment payments (bills and subscriptions) would be left out of the “without commitments” figures, but none have been paid this period.'}</Text>
+              <Text type="supporting">Daily targets are compared against the full average, commitments included.</Text>
+              <Link color="inherit" href="/settings?section=dashboard">Set daily targets</Link>
+            </Stack>
+        </ExplainerDialog>
       </section>}
       {dashboardSections.assets && assetStatus === 'ready' && <section className="section-block dashboard-assets-summary" aria-labelledby="dashboard-assets-title">
         <div className="section-heading"><div><p className="eyebrow">FINANCIAL POSITION</p><h2 id="dashboard-assets-title">Your assets</h2><p className="dashboard-assets-note">Separate from Safe to Spend Today.</p></div><Link className="text-link" color="inherit" href="/assets">View assets <Icon name="arrow" size={15} /></Link></div>

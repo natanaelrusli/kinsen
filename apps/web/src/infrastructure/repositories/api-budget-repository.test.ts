@@ -171,6 +171,58 @@ describe('ApiBudgetRepository background synchronization', () => {
   })
 
 
+  it('restores a budget by resetting, then importing it, and only succeeds once the server holds it', async () => {
+    const cached = createSampleSnapshot(today)
+    const restored: BudgetSnapshot = { ...cached, period: { ...cached.period!, totalAmount: cached.period!.totalAmount + 500 }, transactions: [] }
+    const local = new MemoryBudgetRepository(cached)
+    let server: BudgetSnapshot = cached
+    let generation = 0
+    const api = {
+      getSnapshot: vi.fn(() => Promise.resolve({ snapshot: server, dataGeneration: generation })),
+      resetAccountData: vi.fn(() => { server = { period: null, categories: [], plannedExpenses: [], transactions: [] }; generation = 4; return Promise.resolve({ dataGeneration: 4 }) }),
+      importSnapshot: vi.fn((snapshot: BudgetSnapshot) => { server = snapshot; return Promise.resolve() }),
+    }
+    const repository = repositoryFor(local, api)
+    await repository.seedIfEmpty(cached)
+    await vi.waitFor(() => expect(repository.getSyncStatus()).toBe('SYNCED'))
+
+    await repository.replaceAccountBudget(restored)
+
+    expect(api.resetAccountData).toHaveBeenCalledTimes(1)
+    expect(api.importSnapshot).toHaveBeenCalledWith(restored)
+    expect(server).toEqual(restored)
+    expect(local.snapshot).toEqual(restored)
+    expect(local.pending).toHaveLength(0)
+    expect(repository.getSyncStatus()).toBe('SYNCED')
+
+    // Running it again (a retried restore) from the already-restored state works the same way.
+    await repository.replaceAccountBudget(restored)
+    expect(api.resetAccountData).toHaveBeenCalledTimes(2)
+    expect(server).toEqual(restored)
+    expect(local.snapshot).toEqual(restored)
+    expect(repository.getSyncStatus()).toBe('SYNCED')
+  })
+
+  it('fails the budget restore when the server rejects the import, and a period-less budget only resets', async () => {
+    const cached = createSampleSnapshot(today)
+    const local = new MemoryBudgetRepository(cached)
+    let server: BudgetSnapshot = cached
+    const api = {
+      getSnapshot: vi.fn(() => Promise.resolve({ snapshot: server, dataGeneration: 0 })),
+      resetAccountData: vi.fn(() => { server = { period: null, categories: [], plannedExpenses: [], transactions: [] }; return Promise.resolve({ dataGeneration: 1 }) }),
+      importSnapshot: vi.fn().mockRejectedValue(new BudgetApiError(500, 'BOOM', 'boom')),
+    }
+    const repository = repositoryFor(local, api)
+    await repository.seedIfEmpty(cached)
+    await vi.waitFor(() => expect(repository.getSyncStatus()).toBe('SYNCED'))
+
+    await expect(repository.replaceAccountBudget(cached)).rejects.toThrow(/did not accept the restored budget: boom/i)
+    await local.clearAccountData()
+    api.importSnapshot.mockClear()
+    await expect(repository.replaceAccountBudget({ period: null, categories: [], plannedExpenses: [], transactions: [] })).resolves.toBeUndefined()
+    expect(api.importSnapshot).not.toHaveBeenCalled()
+  })
+
   it('keeps cached data visible when the API reports a different account owner', async () => {
     const cached = createSampleSnapshot(today)
     const local = new MemoryBudgetRepository(cached)

@@ -69,6 +69,8 @@ export interface ElectricityMetrics {
   spendingComplete: boolean
   averageWeeklyRefillSpendingIdr: number | null
   average30DayRefillSpendingIdr: number | null
+  /** Latest reading minus average daily use since that reading; never below zero. Null without a usage rate. */
+  estimatedCurrentBalanceKwh: number | null
   estimatedDaysToDepletion: number | null
   predictedDepletionDate: DateOnly | null
   forecastStatus: ForecastStatus
@@ -295,6 +297,7 @@ function nullMetrics(status: ElectricityStatus, warnings: ElectricityWarning[], 
     spendingComplete: false,
     averageWeeklyRefillSpendingIdr: null,
     average30DayRefillSpendingIdr: null,
+    estimatedCurrentBalanceKwh: null,
     estimatedDaysToDepletion: null,
     predictedDepletionDate: null,
     forecastStatus: status === 'invalid_input' ? 'invalid_input' : 'insufficient_data',
@@ -371,6 +374,10 @@ export function calculateLifetimeMetrics(observations: readonly TokenObservation
   const averageDailyKwh = status === 'ok' && consumedKwh !== null && elapsedDays !== null ? consumedKwh / elapsedDays : null
   const averageWeekly = elapsedDays && elapsedDays > 0 && recordedCost !== null ? recordedCost / elapsedDays * 7 : null
   const averageThirtyDay = elapsedDays && elapsedDays > 0 && recordedCost !== null ? recordedCost / elapsedDays * 30 : null
+  const readingAge = asOfDate ? Math.max(0, (() => { try { return daysBetween(asOfDate, today) } catch { return 0 } })()) : 0
+  const estimatedCurrentBalanceKwh = latestBalanceKwh === null || averageDailyKwh === null
+    ? null
+    : Math.max(0, latestBalanceKwh - averageDailyKwh * readingAge)
   const forecast = makeForecast(latestBalanceMilliKwh, averageDailyKwh, asOfDate, status)
   return {
     status,
@@ -389,6 +396,7 @@ export function calculateLifetimeMetrics(observations: readonly TokenObservation
     spendingComplete,
     averageWeeklyRefillSpendingIdr: averageWeekly,
     average30DayRefillSpendingIdr: averageThirtyDay,
+    estimatedCurrentBalanceKwh,
     estimatedDaysToDepletion: forecast.estimatedDaysRemaining,
     predictedDepletionDate: forecast.predictedDate,
     forecastStatus: forecast.status,

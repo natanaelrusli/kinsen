@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { createGoldValuation, isAssetActiveOn, type AssetData, type GoldPriceResponse, type GoldPriceSource, type GoldProduct } from '@kinsen/budget-domain'
+import { createGoldValuation, isAssetActiveOn, validateAssetData, type AssetData, type GoldPriceResponse, type GoldPriceSource, type GoldProduct } from '@kinsen/budget-domain'
 import { AssetUseCases } from '../../application/use-cases/asset-use-cases'
 import { assetRepository, budgetRepository } from '../../infrastructure/repositories/dexie-budget-repository'
 import { BudgetApiClient, BudgetApiError } from '../../infrastructure/api/budget-api-client'
@@ -46,6 +46,17 @@ async function syncAssets(attempt = 0): Promise<void> {
         store.set(REV_KEY, String(remote.revision))
         if (next === server) { store.remove(DIRTY_KEY); return }
       }
+      // A server at revision > 0 with no data was reset or deliberately emptied (a brand-new server is revision 0 and still accepts the first upload).
+      // A clean device adopts that empty state instead of resurrecting its older copy for everyone. Dirty devices keep the existing merge/upload behaviour.
+      if (remote.data === null && remote.revision > 0 && !dirty) {
+        if (!isEmptyAssetData(local)) {
+          await assetRepository.replaceAssetData(emptyData)
+          if (captured !== epoch) return
+        }
+        set_(emptyData)
+        store.set(REV_KEY, String(remote.revision))
+        return
+      }
       const base = remote.revision
       if (!dirty && remote.data) return
       if (isEmptyAssetData(next) && !remote.data) { store.set(REV_KEY, '0'); store.remove(DIRTY_KEY); return }
@@ -62,6 +73,10 @@ async function syncAssets(attempt = 0): Promise<void> {
   if (attempt === 0) { syncing = run; void run.finally(() => { if (syncing === run) syncing = null }) }
   return run
 }
+/** True when this device has asset edits the server has not received yet. */
+export const hasUnsyncedAssetChanges = () => store.get(DIRTY_KEY) === '1'
+/** True while a two-way asset sync with the server is running. */
+export const isAssetSyncInFlight = () => syncing !== null
 const set_ = (data: AssetData) => useAssetStore.setState({ data })
 const markDirtyAndSync = () => { store.set(DIRTY_KEY, '1'); return syncAssets() }
 if (typeof window !== 'undefined') window.addEventListener('online', () => { void syncAssets() })
@@ -93,6 +108,8 @@ type AssetState = {
   runMutation: (operation: (useCases: AssetUseCases) => Promise<void>) => Promise<void>
   loadGoldPrices: (source: GoldPriceSource, force?: boolean) => Promise<GoldPriceResponse>
   refreshGoldPrices: (force?: boolean) => Promise<void>
+  /** Restore: replaces local data and overwrites the server copy (never merges). Throws if the server write fails. */
+  replaceAll: (data: AssetData) => Promise<void>
 }
 
 export const useAssetStore = create<AssetState>((set, get) => ({
@@ -146,6 +163,28 @@ export const useAssetStore = create<AssetState>((set, get) => ({
     } finally {
       if (captured === epoch) set({ saving: false })
     }
+  },
+  replaceAll: async (data) => {
+    validateAssetData(data)
+    // Obsolete in-flight syncs and loads must not write over the restored data.
+    epoch += 1
+    syncing = null
+    initialization = null
+    // The server's CURRENT revision is the base, so this is an overwrite: the normal sync would merge by id and bring deleted records back.
+    let saved: { revision: number } | null = null
+    for (let attempt = 0; saved === null; attempt += 1) {
+      const remote = await goldClient.getAssets()
+      if (isEmptyAssetData(data) && !remote.data) { saved = { revision: remote.revision }; break }
+      try {
+        saved = await goldClient.putAssets(data, remote.revision)
+      } catch (error) {
+        if (!(error instanceof BudgetApiError && error.status === 409 && attempt < 2)) throw error
+      }
+    }
+    await assetRepository.replaceAssetData(data)
+    store.set(REV_KEY, String(saved.revision))
+    store.remove(DIRTY_KEY)
+    useAssetStore.setState({ data, status: 'ready', error: null, saving: false })
   },
   loadGoldPrices: (source, force = false) => {
     const existing = flights.get(source)

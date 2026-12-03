@@ -32,6 +32,8 @@ export class ApiBudgetRepository implements BudgetRepository {
   // Set when the decision is about queued local changes (not two whole budgets): the user may send them or discard them.
   private unsentChanges = 0
   private lastRemoteCheckAt = 0
+  // The most recent failure while sending queued changes, so callers can show the server's own words.
+  private lastSendError: string | null = null
   private readonly listeners = new Set<SyncListener>()
   private readonly accountDataListeners = new Set<() => void>()
 
@@ -292,6 +294,32 @@ export class ApiBudgetRepository implements BudgetRepository {
     }
   }
 
+  /**
+   * Restores a budget from a backup: resets the account (server + device), then queues the snapshot as an import and waits until the server holds it.
+   * A seed through `seedIfEmpty` is not enough here because the reset bumps the data generation and seeding only happens at generation 0.
+   * Without a period only the reset happens. Throws if the server does not end up in sync.
+   */
+  async replaceAccountBudget(snapshot: BudgetSnapshot): Promise<void> {
+    try {
+      await this.resetAccountData()
+    } catch (error) {
+      // Another device reset the server since this one last read its generation. A restore is an explicit overwrite, so refresh the generation and try once more.
+      if (!(error instanceof BudgetApiError && error.code === 'DATA_GENERATION_MISMATCH')) throw error
+      await this.api.getSnapshot()
+      await this.resetAccountData()
+    }
+    if (!snapshot.period) return
+    this.lastSendError = null
+    await this.local.seedIfEmpty(snapshot)
+    // Only a completed flush may report SYNCED again.
+    this.setStatus('PENDING')
+    await this.requestSynchronization(false)
+    const status = this.getSyncStatus()
+    const unsent = (await this.local.getPendingOperations()).length + (await this.local.getParkedOperations()).length
+    if (status !== 'SYNCED' || unsent > 0) throw new Error(`The server did not accept the restored budget: ${this.lastSendError ?? `sync status ${status.toLowerCase()}`}`)
+    this.notifyAccountDataChanges()
+  }
+
   async getSyncConflict(): Promise<SyncConflict | null> {
     const localIsSample = Boolean((await this.local.getSnapshot()).period?.isSample)
     if ((await this.local.getParkedOperations()).length) {
@@ -380,6 +408,7 @@ export class ApiBudgetRepository implements BudgetRepository {
           sentAny = true
           if (operation.queueId !== undefined) await this.local.acknowledgePendingOperation(operation.queueId)
         } catch (error) {
+          this.lastSendError = error instanceof Error ? error.message : null
           // A generation mismatch means the server changed under this device: re-check it (a newer generation is adopted, an older one is a decision).
           if (error instanceof BudgetApiError && error.code === 'DATA_GENERATION_MISMATCH') {
             this.remoteInitialized = false

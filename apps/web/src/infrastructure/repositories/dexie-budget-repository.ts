@@ -120,6 +120,16 @@ export class DexieBudgetRepository implements BudgetRepository, AssetRepository,
     })
   }
 
+  async replaceAll(observations: TokenObservation[], expectedEpoch = this.mutationEpoch): Promise<void> {
+    if (expectedEpoch !== this.mutationEpoch) throw new Error('Account data was reset before these readings could be restored.')
+    await this.db.transaction('rw', this.db.electricityObservations, async () => {
+      if (expectedEpoch !== this.mutationEpoch) throw new Error('Account data was reset before these readings could be restored.')
+      const next = sortElectricityHistory(observations)
+      await this.db.electricityObservations.clear()
+      await this.db.electricityObservations.bulkPut(next)
+    })
+  }
+
   async deleteObservation(id: string, today: DateOnly, expectedEpoch = this.mutationEpoch): Promise<void> {
     if (expectedEpoch !== this.mutationEpoch) throw new Error('Account data was reset before this reading could be deleted.')
     await this.db.transaction('rw', this.db.electricityObservations, async () => {

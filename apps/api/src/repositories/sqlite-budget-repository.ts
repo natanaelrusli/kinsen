@@ -118,6 +118,7 @@ export class SqliteBudgetRepository {
     return row?.data_generation ?? 0
   }
 
+  /** The asset revision stays monotonic across resets (emptied, never deleted), so no device can mistake a new snapshot for one it already holds. */
   resetAccountData(): number {
     return this.inTransaction(() => {
       this.database.exec(`
@@ -125,7 +126,7 @@ export class SqliteBudgetRepository {
         DELETE FROM planned_expenses;
         DELETE FROM categories;
         DELETE FROM budget_period;
-        DELETE FROM asset_snapshot;
+        UPDATE asset_snapshot SET revision = revision + 1, data = 'null' WHERE singleton = 1;
         UPDATE app_owner SET data_generation = data_generation + 1 WHERE singleton = 1;
       `)
       return this.getDataGeneration()

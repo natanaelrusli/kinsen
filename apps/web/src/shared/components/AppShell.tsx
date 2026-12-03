@@ -14,6 +14,7 @@ import { createStaticSource } from '@astryxdesign/core/Typeahead'
 import { UserButton, useAuth } from '@clerk/react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { matchPath, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
+import { ReminderNotifier } from '../../features/reminders/ReminderNotifier'
 import { useBudgetStore } from '../state/budget-store'
 import { useAssetStore } from '../state/asset-store'
 import type { SyncStatus } from '../../infrastructure/repositories/api-budget-repository'
@@ -38,6 +39,7 @@ const destinations: Destination[] = [
   { id: 'calendar', to: '/calendar', label: 'Calendar', icon: 'calendar', keywords: ['schedule', 'month'] },
   { id: 'commitments', to: '/commitments', label: 'Commitments', icon: 'commitments', keywords: ['bills', 'recurring'] },
   { id: 'subscriptions', to: '/subscriptions', label: 'Subscriptions', icon: 'commitments', keywords: ['netflix', 'spotify', 'renewals'] },
+  { id: 'annual-funds', to: '/annual-funds', label: 'Annual funds', icon: 'wallet', keywords: ['dana tahunan', 'sinking', 'insurance', 'tax', 'school', 'eid', 'yearly'] },
   { id: 'activity', to: '/activity', label: 'Activity', icon: 'activity', keywords: ['transactions', 'spending'] },
   { id: 'reports', to: '/reports', label: 'Reports', icon: 'activity', keywords: ['export', 'csv', 'pdf', 'summary', 'spending'] },
   { id: 'assets', to: '/assets', label: 'Assets', icon: 'assets', keywords: ['accounts', 'net worth'] },
@@ -107,7 +109,7 @@ type SidebarSection = {
  * parent with nested children.
  */
 const sidebarSections: [SidebarSection, ...SidebarSection[]] = [
-  { id: 'overview', title: 'Overview', subtitle: 'Daily plan and review', icon: 'overview', destinationIds: ['overview', 'calendar', 'commitments', 'subscriptions', 'activity', 'reports'] },
+  { id: 'overview', title: 'Overview', subtitle: 'Daily plan and review', icon: 'overview', destinationIds: ['overview', 'calendar', 'commitments', 'subscriptions', 'annual-funds', 'activity', 'reports'] },
   { id: 'portfolio', title: 'Portfolio', subtitle: 'Accounts and net worth', icon: 'assets', destinationIds: ['assets'] },
   { id: 'apps', title: 'Apps', subtitle: 'Extra tools', icon: 'electricity', destinationIds: ['electricity'] },
   { id: 'manage', title: 'Manage', subtitle: 'Preferences and settings', icon: 'settings', destinationIds: ['settings', 'budget'] },
@@ -609,6 +611,7 @@ export function AppShell() {
       error={error}
       onRetry={() => void initialize()}
       accountControl={<UserButton />}>
+      <ReminderNotifier />
       <Stack className="page-content" data-scroll-panels={isSettingsRoute ? 'true' : undefined}><Outlet /></Stack>
     </AppShellChrome>
   )

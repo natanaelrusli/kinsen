@@ -162,3 +162,16 @@ describe('electricity invariants and forecasts', () => {
     expect(calculateDepletionForecast(1_000, 1, '9999-12-31', 'ok')).toMatchObject({ status: 'beyond_date_range', predictedDate: null })
   })
 })
+
+describe('estimated current balance', () => {
+  const obs = (date: string, kwh: number, i: number) => reading({ id: `o${i}`, date, remainingMilliKwh: kwh * 1000 })
+  it('subtracts average daily use since the latest reading', () => {
+    const m = calculateLifetimeMetrics([obs('2026-10-01', 100, 1), obs('2026-10-11', 80, 2)], '2026-10-16')
+    expect(m.averageDailyKwh).toBe(2)
+    expect(m.estimatedCurrentBalanceKwh).toBe(70)
+  })
+  it('never goes below zero and is null without a rate', () => {
+    expect(calculateLifetimeMetrics([obs('2026-10-01', 100, 1), obs('2026-10-11', 80, 2)], '2027-10-16').estimatedCurrentBalanceKwh).toBe(0)
+    expect(calculateLifetimeMetrics([obs('2026-10-01', 100, 1)], '2026-10-16').estimatedCurrentBalanceKwh).toBeNull()
+  })
+})
