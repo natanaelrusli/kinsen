@@ -72,6 +72,14 @@ const schemaV6 = `
   ALTER TABLE transactions ADD COLUMN created_at INTEGER;
 `
 
+const schemaV7 = `
+  CREATE TABLE IF NOT EXISTS electricity_snapshot (
+    singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+    revision INTEGER NOT NULL CHECK (revision >= 1),
+    data TEXT NOT NULL
+  );
+`
+
 export function migrateDatabase(database: DatabaseSync): void {
   database.exec('CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)')
   const row = database.prepare('SELECT MAX(version) AS version FROM schema_migrations').get() as { version: number | null }
@@ -95,7 +103,9 @@ export function migrateDatabase(database: DatabaseSync): void {
   if (version < 6) {
     const hasCreatedAt = database.prepare("SELECT 1 FROM pragma_table_info('transactions') WHERE name = 'created_at'").get()
     applyMigration(database, 6, hasCreatedAt ? '' : schemaV6)
+    version = 6
   }
+  if (version < 7) applyMigration(database, 7, schemaV7)
 }
 
 function applyMigration(database: DatabaseSync, version: number, schema: string): void {

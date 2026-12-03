@@ -24,8 +24,11 @@ describe('AnnualFundsPage', () => {
   it('lists yearly bills with totals and urgency', () => {
     load([yearly('ins', 'Car insurance', '2025-01-20', 2_400_000), yearly('tax', 'Vehicle tax', '2025-09-01', 1_200_000)])
     renderPage()
-    expect(screen.getByText('Car insurance')).toBeInTheDocument()
+    // The first fund is also named in the "Next due" card.
+    expect(screen.getAllByText('Car insurance')).toHaveLength(2)
     expect(screen.getByText('Vehicle tax')).toBeInTheDocument()
+    expect(screen.getByText('Next due')).toBeInTheDocument()
+    expect(screen.getAllByRole('progressbar')).toHaveLength(2)
     expect(screen.getByLabelText('Due soon')).toBeInTheDocument()
     expect(screen.getByLabelText('On track')).toBeInTheDocument()
     expect(screen.getByText('Set this aside each month so nothing surprises you')).toBeInTheDocument()

@@ -164,10 +164,9 @@ export class DexieBudgetRepository implements BudgetRepository, AssetRepository,
     return this.db.accountMetadata.put({ key: 'dataGeneration', value })
   }
 
-  // A remote generation bump replaces only the synced budget. Assets and liabilities are synced and cleared too; PLN readings are device-only and kept unless the user resets everything.
-  async clearAccountData(options: { keepDeviceOnlyData?: boolean } = {}): Promise<void> {
-    const clearDeviceOnlyData = !options.keepDeviceOnlyData
-    if (clearDeviceOnlyData) this.mutationEpoch += 1
+  // Budget, assets, liabilities and PLN readings are all synced with the server, so a reset or generation bump clears them all here.
+  async clearAccountData(): Promise<void> {
+    this.mutationEpoch += 1
     await this.db.transaction(
       'rw',
       [
@@ -195,7 +194,7 @@ export class DexieBudgetRepository implements BudgetRepository, AssetRepository,
           this.db.assetValuations.clear(),
           this.db.liabilityAccounts.clear(),
           this.db.liabilityEntries.clear(),
-          clearDeviceOnlyData ? this.db.electricityObservations.clear() : Promise.resolve(),
+          this.db.electricityObservations.clear(),
         ])
       },
     )

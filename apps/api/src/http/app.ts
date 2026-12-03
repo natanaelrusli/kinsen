@@ -81,6 +81,18 @@ export function createApiApp(
     if (revision === null) throw new HttpError(409, 'ASSETS_REVISION_MISMATCH', 'Assets changed on another device. Sync and try again.')
     response.json({ revision })
   })
+  app.get('/api/electricity', (_request, response) => {
+    response.set('Cache-Control', 'no-store').json(repository.getElectricitySnapshot())
+  })
+  app.put('/api/electricity', (request, response) => {
+    const body = parseBody(z.object({
+      baseRevision: z.number().int().min(0),
+      data: z.array(z.record(z.string(), z.unknown())).max(20_000),
+    }), request.body)
+    const revision = repository.saveElectricitySnapshot(body.data, body.baseRevision)
+    if (revision === null) throw new HttpError(409, 'ELECTRICITY_REVISION_MISMATCH', 'PLN readings changed on another device. Sync and try again.')
+    response.json({ revision })
+  })
   app.get('/api/budget', (_request, response) => {
     response.json({ snapshot: repository.getSnapshot(), dataGeneration: repository.getDataGeneration() })
   })

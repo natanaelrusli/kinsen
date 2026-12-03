@@ -166,7 +166,7 @@ SQLite migrations run automatically when the API opens the database. `pnpm db:mi
 
 Settings > Backup & restore downloads one JSON file (`kinsen-backup-YYYY-MM-DD.json`) from your browser; nothing is uploaded. It includes the budget (period, categories, planned expenses, transactions), assets and liabilities, PLN token readings, subscriptions and display preferences. It excludes the bank-email import settings (they contain a Gmail address), reminder history, navigation pane state and all sign-in data. Keep the file private: it holds your financial data.
 
-Restoring replaces everything: the budget on the server, assets on the server, and the budget, assets, PLN readings, subscriptions and preferences on this device. It needs a connection and a finished sync, requires typing a confirmation phrase, and downloads a safety backup of the current data first. Other devices pick up the restored budget and assets the next time they sync; PLN readings and subscriptions are stored per device, so restore on each device that should have them.
+Restoring replaces everything: the budget, assets and PLN readings on the server, and the budget, assets, PLN readings, subscriptions and preferences on this device. It needs a connection and a finished sync, requires typing a confirmation phrase, and downloads a safety backup of the current data first. Other devices pick up the restored budget, assets and PLN readings the next time they sync; subscriptions are stored per device, so restore on each device that should have them.
 
 In-app backups cover one account's data only. `make backup` still backs up the whole server SQLite database (every account), so keep using it for server backups.
 
@@ -247,7 +247,7 @@ The balance-change metric is a net balance delta that includes recorded refill c
 
 The depletion estimate starts from the last measured balance and reading date, applies the lifetime average daily usage, assumes unchanged use and no future top-ups, and rounds down to an approximate calendar day. The reading age is shown separately; a past estimate asks for a new reading and does not assert that the meter is empty. **Recorded refill spending** is cash outflow, not a tariff or consumed-energy cost, and never creates a budget expense.
 
-Readings are saved in this browser’s IndexedDB, work offline, and are not synced to the API or other devices. **Reset all account data** also clears these readings from the current browser.
+Readings are saved in this browser’s IndexedDB, work offline, and sync to the API (`GET`/`PUT /api/electricity`, a revision-checked snapshot like assets) so every signed-in device shows the same history. Offline edits upload on the next connection; if two devices edited offline, their readings are merged by ID and the server copy wins when the merge is not a valid history. **Reset all account data** clears these readings on the server and on every device.
 
 ## API
 

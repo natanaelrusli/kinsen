@@ -1,4 +1,4 @@
-import type { AssetData, BudgetPeriod, BudgetSnapshot, Category, GoldPriceResponse, GoldPriceSource, PlannedExpense, Transaction } from '@kinsen/budget-domain'
+import type { AssetData, BudgetPeriod, BudgetSnapshot, Category, GoldPriceResponse, GoldPriceSource, PlannedExpense, TokenObservation, Transaction } from '@kinsen/budget-domain'
 import { getClerkToken } from './clerk-token-provider'
 
 export class BudgetApiError extends Error {
@@ -25,6 +25,14 @@ export class BudgetApiClient {
 
   putAssets(data: AssetData, baseRevision: number): Promise<{ revision: number }> {
     return this.request('/assets', { method: 'PUT', body: JSON.stringify({ baseRevision, data }) })
+  }
+
+  getElectricity(): Promise<{ revision: number; data: TokenObservation[] | null }> {
+    return this.request('/electricity')
+  }
+
+  putElectricity(data: TokenObservation[], baseRevision: number): Promise<{ revision: number }> {
+    return this.request('/electricity', { method: 'PUT', body: JSON.stringify({ baseRevision, data }) })
   }
 
   getGoldPrices(source: GoldPriceSource, signal?: AbortSignal): Promise<GoldPriceResponse> {

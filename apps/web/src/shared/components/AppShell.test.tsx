@@ -304,7 +304,6 @@ describe('AppShell navigation', () => {
     await user.click(tracker)
 
     expect(screen.getByRole('heading', { name: 'PLN Token Tracker page' })).toBeInTheDocument()
-    expect(document.querySelector('.topbar-status')).toHaveTextContent('Local only')
     expect(more).toHaveAttribute('data-active', 'true')
   })
 })

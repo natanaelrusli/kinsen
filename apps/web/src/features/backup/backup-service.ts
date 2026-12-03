@@ -4,7 +4,7 @@ import { budgetRepository } from '../../infrastructure/repositories/api-budget-r
 import { assetRepository, electricityRepository } from '../../infrastructure/repositories/dexie-budget-repository'
 import { hasUnsyncedAssetChanges, isAssetSyncInFlight, useAssetStore } from '../../shared/state/asset-store'
 import { useBudgetStore } from '../../shared/state/budget-store'
-import { useElectricityStore } from '../../shared/state/electricity-store'
+import { hasUnsyncedElectricityChanges, isElectricitySyncInFlight, useElectricityStore } from '../../shared/state/electricity-store'
 import { defaultPreferences, useSettingsStore } from '../../shared/state/settings-store'
 import { readSubscriptions, writeSubscriptions } from '../subscriptions/subscription-storage'
 
@@ -73,6 +73,8 @@ export function canRestore(): { ok: boolean; reason?: string } {
   if (saving) return { ok: false, reason: 'Wait for the current save to finish.' }
   if (isAssetSyncInFlight()) return { ok: false, reason: 'Assets are syncing right now. Wait for sync to finish, then try again.' }
   if (hasUnsyncedAssetChanges()) return { ok: false, reason: 'Your asset changes haven’t synced yet. Wait for sync, then try again.' }
+  if (isElectricitySyncInFlight()) return { ok: false, reason: 'PLN readings are syncing right now. Wait for sync to finish, then try again.' }
+  if (hasUnsyncedElectricityChanges()) return { ok: false, reason: 'Your PLN reading changes haven’t synced yet. Wait for sync, then try again.' }
   return { ok: true }
 }
 
@@ -139,10 +141,7 @@ export async function applyBackup(backup: KinsenBackup, { reload = () => window.
   // Resets the server and this device (including assets and PLN readings), then uploads the backup budget.
   await step('your budget', () => budgetRepository.replaceAccountBudget(backup.budget))
   await step('your assets', () => useAssetStore.getState().replaceAll(backup.assets))
-  await step('your PLN readings', async () => {
-    await electricityRepository.replaceAll(backup.electricity)
-    await useElectricityStore.getState().refresh()
-  })
+  await step('your PLN readings', () => useElectricityStore.getState().replaceAll(backup.electricity))
   await step('your subscriptions', () => writeSubscriptions(backup.subscriptions))
   await step('your preferences', () => {
     useSettingsStore.getState().replacePreferences(preferencesForRestore(backup))

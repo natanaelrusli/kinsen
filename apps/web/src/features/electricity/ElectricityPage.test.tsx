@@ -49,7 +49,7 @@ describe('ElectricityPage', () => {
 
     expect(await screen.findAllByText('0,2 kWh/day')).not.toHaveLength(0)
     expect(screen.getByText('65 days')).toBeInTheDocument()
-    expect(screen.getByText('Saved on this device · not synced to your Kinsen account or other devices.')).toBeInTheDocument()
+    expect(screen.getByText('Synced to your Kinsen account · available on all your devices, and saved here for offline use.')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: /Remaining PLN token balance across recorded readings/ })).toBeInTheDocument()
     expect(screen.getByText('5 kWh · Actual')).toBeInTheDocument()
     expect(screen.getAllByText(/Rp\s?500/).length).toBeGreaterThan(0)

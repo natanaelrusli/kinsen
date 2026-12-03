@@ -234,7 +234,7 @@ describe('ApiBudgetRepository background synchronization', () => {
     expect(local.snapshot).toBe(cached)
   })
 
-  it('adopts a newer remote generation without clearing device-only data', async () => {
+  it('adopts a newer remote generation by clearing local data and re-syncing', async () => {
     const cached = createSampleSnapshot(today)
     const local = new MemoryBudgetRepository(cached)
     local.generation = 0
@@ -245,7 +245,7 @@ describe('ApiBudgetRepository background synchronization', () => {
     await vi.waitFor(() => expect(repository.getSyncStatus()).toBe('SYNCED'))
 
     expect(local.generation).toBe(3)
-    expect(local.clearOptions).toEqual([{ keepDeviceOnlyData: true }])
+    expect(local.clearOptions).toEqual([undefined])
   })
 
   describe('sample import rejected by the server', () => {
@@ -644,7 +644,7 @@ describe('ApiBudgetRepository background synchronization', () => {
       await vi.waitFor(() => expect(repository.getSyncStatus()).toBe('SYNCED'))
       expect(local.generation).toBe(1)
       expect(local.snapshot).toEqual(bumped)
-      expect(local.clearOptions).toEqual([{ keepDeviceOnlyData: true }])
+      expect(local.clearOptions).toEqual([undefined])
     })
   })
 })
