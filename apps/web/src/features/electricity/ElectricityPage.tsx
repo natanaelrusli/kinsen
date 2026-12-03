@@ -547,8 +547,8 @@ const lifetimeSpendingValue = lifetimeHasRecordedPurchase && metrics.totalRecord
         actions={<Button label="Add reading" className="button button-primary" variant="primary" type="button" icon={<Icon name="plus" size={17} />} onClick={openCreate} />}
       />
       <Stack as="aside" className="electricity-local-note" direction="horizontal" gap={2} role="note">
-        <StatusDot variant="neutral" label="Saved only on this device" />
-        <Text>Saved on this device · not synced to your Kinsen account or other devices.</Text>
+        <StatusDot variant="success" label="Synced across your devices" />
+        <Text>Synced to your Kinsen account · available on all your devices, and saved here for offline use.</Text>
       </Stack>
       {(pageError || error) && <Text className="inline-alert" role="alert">{pageError ?? error}</Text>}
 

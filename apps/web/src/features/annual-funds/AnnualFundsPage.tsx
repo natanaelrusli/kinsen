@@ -1,6 +1,7 @@
-import { useMemo } from 'react'
+import { useMemo, type CSSProperties } from 'react'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Link } from '@astryxdesign/core/Link'
+import { ProgressBar } from '@astryxdesign/core/ProgressBar'
 import { Stack } from '@astryxdesign/core/Stack'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Heading, Text } from '@astryxdesign/core/Text'
@@ -23,6 +24,19 @@ function urgency(fund: AnnualFund) {
     : { variant: 'success' as const, label: 'On track' }
 }
 
+const progressColor = { error: 'var(--rust)', warning: 'var(--lime-dark)', success: 'var(--green)' } as const
+
+/** Share of the year already elapsed toward the due date; a missed bill is a full bar. */
+function elapsedShare(fund: AnnualFund) {
+  return fund.overdue ? 100 : Math.min(100, Math.max(0, (365 - fund.daysUntilDue) / 365 * 100))
+}
+
+function daysLeft(fund: AnnualFund) {
+  const days = Math.abs(fund.daysUntilDue)
+  const unit = days === 1 ? 'day' : 'days'
+  return fund.overdue ? `${days} ${unit} overdue` : fund.daysUntilDue === 0 ? 'Due today' : `${days} ${unit} left`
+}
+
 function monthsLeft(fund: AnnualFund) {
   return fund.monthsUntilDue === 1 ? '1 month left' : `${fund.monthsUntilDue} months left`
 }
@@ -38,12 +52,13 @@ export function AnnualFundsPage() {
   if (status === 'loading') return <PageSkeleton variant="list" label="Loading your annual funds" />
   if (status === 'error') return <LoadErrorState onRetry={() => void initialize()} />
   const funds = summary?.funds ?? []
+  const next = funds[0]
 
   return (
     <Stack as="div" gap={0}>
       <PageHeader eyebrow="SINKING FUNDS" title="Annual funds" description="Big yearly bills like insurance, vehicle tax, school fees and Eid, spread into small monthly amounts." />
-      <Stack as="div" className="stat-grid two-stats">
-        <article className="stat-card">
+      <Stack as="div" className="stat-grid three-stats annual-fund-stats">
+        <article className="stat-card stat-card-primary">
           <span className="stat-label">Set aside each month</span>
           <strong>{formatIdr(summary?.totalMonthlySetAside ?? 0)}</strong>
           <span className="stat-detail">Set this aside each month so nothing surprises you</span>
@@ -52,6 +67,11 @@ export function AnnualFundsPage() {
           <span className="stat-label">Total per year</span>
           <strong>{formatIdr(summary?.totalAnnual ?? 0)}</strong>
           <span className="stat-detail">{funds.length} yearly {funds.length === 1 ? 'bill' : 'bills'}</span>
+        </article>
+        <article className="stat-card">
+          <span className="stat-label">{next?.overdue ? 'Overdue now' : 'Next due'}</span>
+          <strong>{next ? next.name : 'Nothing due'}</strong>
+          <span className="stat-detail">{next ? `${formatDate(next.nextDueDate)} · ${daysLeft(next)}` : 'Add a yearly commitment to start'}</span>
         </article>
       </Stack>
       <section className="section-block">
@@ -77,7 +97,7 @@ export function AnnualFundsPage() {
             {funds.map((fund) => {
               const dot = urgency(fund)
               return (
-                <li key={fund.plannedExpenseId} className="annual-fund-row">
+                <li key={fund.plannedExpenseId} className={`annual-fund-row annual-fund-${dot.variant}`}>
                   <Stack direction="horizontal" align="center" gap={3}>
                     <StatusDot variant={dot.variant} label={dot.label} />
                     <Stack gap={0} className="annual-fund-main">
@@ -89,6 +109,10 @@ export function AnnualFundsPage() {
                       <Text weight="semibold">{formatIdr(fund.monthlySetAside)}</Text>
                       <Text type="supporting">per month</Text>
                     </Stack>
+                  </Stack>
+                  <Stack direction="horizontal" align="center" gap={3} className="annual-fund-progress">
+                    <ProgressBar className="app-progress-bar" value={elapsedShare(fund)} label={`Time until ${fund.name} is due`} style={{ '--color-accent': progressColor[dot.variant] } as CSSProperties} isLabelHidden />
+                    <Text type="supporting" className="annual-fund-days">{daysLeft(fund)}</Text>
                   </Stack>
                 </li>
               )

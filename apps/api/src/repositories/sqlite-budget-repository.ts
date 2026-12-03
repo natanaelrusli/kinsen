@@ -127,6 +127,7 @@ export class SqliteBudgetRepository {
         DELETE FROM categories;
         DELETE FROM budget_period;
         UPDATE asset_snapshot SET revision = revision + 1, data = 'null' WHERE singleton = 1;
+        UPDATE electricity_snapshot SET revision = revision + 1, data = 'null' WHERE singleton = 1;
         UPDATE app_owner SET data_generation = data_generation + 1 WHERE singleton = 1;
       `)
       return this.getDataGeneration()
@@ -135,17 +136,35 @@ export class SqliteBudgetRepository {
 
 
   getAssetSnapshot(): { revision: number; data: unknown | null } {
-    const row = this.database.prepare('SELECT revision, data FROM asset_snapshot WHERE singleton = 1').get() as { revision: number; data: string } | undefined
-    return row ? { revision: row.revision, data: JSON.parse(row.data) } : { revision: 0, data: null }
+    return this.readSnapshot('asset_snapshot')
   }
 
   /** Returns the new revision, or null when baseRevision is stale. */
   saveAssetSnapshot(data: unknown, baseRevision: number): number | null {
+    return this.writeSnapshot('asset_snapshot', data, baseRevision)
+  }
+
+  getElectricitySnapshot(): { revision: number; data: unknown | null } {
+    return this.readSnapshot('electricity_snapshot')
+  }
+
+  /** Returns the new revision, or null when baseRevision is stale. */
+  saveElectricitySnapshot(data: unknown, baseRevision: number): number | null {
+    return this.writeSnapshot('electricity_snapshot', data, baseRevision)
+  }
+
+  // `table` is a closed union of constants, never user input.
+  private readSnapshot(table: 'asset_snapshot' | 'electricity_snapshot'): { revision: number; data: unknown | null } {
+    const row = this.database.prepare(`SELECT revision, data FROM ${table} WHERE singleton = 1`).get() as { revision: number; data: string } | undefined
+    return row ? { revision: row.revision, data: JSON.parse(row.data) } : { revision: 0, data: null }
+  }
+
+  private writeSnapshot(table: 'asset_snapshot' | 'electricity_snapshot', data: unknown, baseRevision: number): number | null {
     return this.inTransaction(() => {
-      const current = this.getAssetSnapshot().revision
+      const current = this.readSnapshot(table).revision
       if (current !== baseRevision) return null
       this.database.prepare(
-        'INSERT INTO asset_snapshot (singleton, revision, data) VALUES (1, ?, ?) ON CONFLICT(singleton) DO UPDATE SET revision = excluded.revision, data = excluded.data',
+        `INSERT INTO ${table} (singleton, revision, data) VALUES (1, ?, ?) ON CONFLICT(singleton) DO UPDATE SET revision = excluded.revision, data = excluded.data`,
       ).run(current + 1, JSON.stringify(data))
       return current + 1
     })

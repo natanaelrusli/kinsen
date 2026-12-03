@@ -32,10 +32,10 @@ describe('AccountSettingsPage', () => {
 
     const resetButton = screen.getByRole('button', { name: 'Reset all data' })
     expect(resetButton).toBeEnabled()
-    expect(screen.getByText(/assets, liabilities and PLN Token Tracker readings are stored only on this device/)).toBeInTheDocument()
+    expect(screen.getByText(/Budget, asset and PLN Token Tracker data is cleared from the Kinsen API/)).toBeInTheDocument()
 
     fireEvent.click(resetButton)
     expect(screen.getByRole('dialog', { name: 'Reset all account data?' })).toBeInTheDocument()
-    expect(screen.getByText(/assets, liabilities, and PLN Token Tracker readings saved on this device/)).toBeInTheDocument()
+    expect(screen.getByText(/assets, liabilities, and PLN Token Tracker readings on the server and this device/)).toBeInTheDocument()
   })
 })

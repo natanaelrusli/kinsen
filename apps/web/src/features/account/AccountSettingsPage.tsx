@@ -93,7 +93,7 @@ export function AccountSettingsPage() {
           <Stack as="div" style={{ display: 'block' }} gap={0}>
             <p className="eyebrow">YOUR DATA</p>
             <h2 id="reset-account-title">Reset all account data</h2>
-            <p>Delete your budget, assets, liabilities, PLN Token Tracker readings, categories, commitments, transactions and queued changes. Budget data is cleared from the Kinsen API; assets, liabilities and PLN Token Tracker readings are stored only on this device and are cleared here. Other devices clear their local budget copies the next time they connect. This reset requires an internet connection. Your Clerk sign-in stays active.</p>
+            <p>Delete your budget, assets, liabilities, PLN Token Tracker readings, categories, commitments, transactions and queued changes. Budget, asset and PLN Token Tracker data is cleared from the Kinsen API. Other devices clear their local copies the next time they connect. This reset requires an internet connection. Your Clerk sign-in stays active.</p>
             {resetHint && (
               <p id="reset-account-hint" className="account-setting-hint" role={syncStatus === 'ACCOUNT_MISMATCH' ? 'alert' : 'status'}>
                 {resetHint}
@@ -118,7 +118,7 @@ export function AccountSettingsPage() {
         open={action !== null}
         title={isReset ? 'Reset all account data?' : 'Deactivate this account?'}
         description={isReset
-          ? 'This permanently removes Kinsen budget data and the assets, liabilities, and PLN Token Tracker readings saved on this device.'
+          ? 'This permanently removes Kinsen budget data and the assets, liabilities, and PLN Token Tracker readings on the server and this device.'
           : 'You will be signed out and blocked from signing in until an administrator reactivates your Clerk account.'}
         onClose={closeAction}
       >

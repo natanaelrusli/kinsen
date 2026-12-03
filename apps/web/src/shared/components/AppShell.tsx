@@ -405,10 +405,9 @@ export function AppShellChrome({
   const setColorMode = useSettingsStore((state) => state.setColorMode)
   const currentPage = destinations.find((destination) => routeMatches(pathname, destination.to, destination.to === '/'))?.label
   const hasSyncProblem = syncStatus === 'NEEDS_DECISION' || syncStatus === 'ERROR' || syncStatus === 'ACCOUNT_MISMATCH'
-  const electricityLocalOnly = routeMatches(pathname, '/electricity')
-  const displayedSyncLabel = electricityLocalOnly ? 'Electricity readings saved on this device; not synced' : syncLabel(syncStatus, online)
-  const displayedSyncSummary = electricityLocalOnly ? 'Local only' : syncSummary(syncStatus, online)
-  const displayedSyncVariant = electricityLocalOnly ? 'neutral' : hasSyncProblem ? 'error' : !online || syncStatus === 'PENDING' || syncStatus === 'SYNCING' ? 'warning' : 'success'
+  const displayedSyncLabel = syncLabel(syncStatus, online)
+  const displayedSyncSummary = syncSummary(syncStatus, online)
+  const displayedSyncVariant = hasSyncProblem ? 'error' : !online || syncStatus === 'PENDING' || syncStatus === 'SYNCING' ? 'warning' : 'success'
   const previousPathname = useRef(pathname)
   const appShellRef = useRef<HTMLDivElement>(null)
 

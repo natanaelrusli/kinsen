@@ -161,5 +161,5 @@ export async function executeMcpTool(name: string, args: unknown, signal?: Abort
       throw new Error(`Unsupported tool: ${exhaustive}`)
     }
   }
-  return { savedLocally: true, syncStatus: budgetRepository.getSyncStatus(), message: 'Saved in the paired browser. Budget sync is separate; assets and electricity stay on this device.' }
+  return { savedLocally: true, syncStatus: budgetRepository.getSyncStatus(), message: 'Saved in the paired browser. Budget, asset and PLN reading sync run separately.' }
 }

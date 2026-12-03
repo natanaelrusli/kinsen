@@ -5,6 +5,7 @@ import { budgetRepository as apiRepository } from '../../infrastructure/reposito
 import { budgetRepository as dexieRepository } from '../../infrastructure/repositories/dexie-budget-repository'
 import { useAssetStore } from '../../shared/state/asset-store'
 import { useBudgetStore } from '../../shared/state/budget-store'
+import { useElectricityStore } from '../../shared/state/electricity-store'
 import { defaultPreferences, useSettingsStore } from '../../shared/state/settings-store'
 import { applyBackup, sameBackupData, backupFilename, backupRestoreProblem, canRestore, preferencesForRestore, restoreSizeProblem, RestoreRefusedError, collectBackup, downloadBackup, lastBackupStorageKey, safetyBackupFilename } from './backup-service'
 import { readSubscriptions, subscriptionStorageKey } from '../subscriptions/subscription-storage'
@@ -18,13 +19,17 @@ const subscription: Subscription = {
 }
 const emptyAssets: AssetData = { assets: [], assetEntries: [], valuations: [], liabilities: [], liabilityEntries: [] }
 
+const realElectricityReplaceAll = useElectricityStore.getState().replaceAll
+
 beforeEach(async () => {
   window.localStorage.clear()
+  // The PLN server write has its own tests in electricity-store.test.ts; here it only writes locally.
+  useElectricityStore.setState({ replaceAll: async (items) => { await dexieRepository.replaceAll(items) } })
   await dexieRepository.clearAccountData()
   useSettingsStore.setState({ ...defaultPreferences, persistenceStatus: 'saved' })
   vi.spyOn(apiRepository, 'getSnapshot').mockResolvedValue(createSampleSnapshot(today))
 })
-afterEach(() => { vi.restoreAllMocks(); window.localStorage.clear(); useSettingsStore.setState({ ...defaultPreferences, persistenceStatus: 'saved' }) })
+afterEach(() => { useElectricityStore.setState({ replaceAll: realElectricityReplaceAll }); vi.restoreAllMocks(); window.localStorage.clear(); useSettingsStore.setState({ ...defaultPreferences, persistenceStatus: 'saved' }) })
 
 describe('collectBackup', () => {
   it('includes all five parts and leaves out bank-email config, notified ids and nav state', async () => {

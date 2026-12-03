@@ -181,8 +181,8 @@ export class ApiBudgetRepository implements BudgetRepository {
     const localGeneration = await this.local.getDataGeneration()
     let localDataChanged = false
     if (remoteBudget.dataGeneration > localGeneration) {
-      // A server reset bumps the generation: the synced budget is replaced, device-only assets, liabilities and PLN readings stay.
-      await this.local.clearAccountData({ keepDeviceOnlyData: true })
+      // A server reset bumps the generation: the synced budget, assets and PLN readings are cleared here and re-synced from the server.
+      await this.local.clearAccountData()
       await this.local.setDataGeneration(remoteBudget.dataGeneration)
       localSnapshot = await this.local.getSnapshot()
       localDataChanged = true
@@ -330,7 +330,7 @@ export class ApiBudgetRepository implements BudgetRepository {
   }
 
   // The user chose which copy survives. Nothing is discarded silently: a failed upload leaves the decision open.
-  // Either choice replaces only the synced budget; device-only assets, liabilities and PLN readings are never touched.
+  // Either choice replaces only the budget; assets, liabilities and PLN readings are synced separately and never touched.
   async resolveSyncConflict(choice: SyncConflictChoice): Promise<void> {
     if (this.synchronizing) throw new Error('Wait for account data to finish syncing, then try again.')
     if (!(await this.getSyncConflict())) return

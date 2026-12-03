@@ -372,6 +372,19 @@ describe('protected gold prices API', () => {
     expect((await request(app).get('/api/assets').expect(200)).body).toEqual({ revision: saved.body.revision, data: restored })
   })
 
+  it('syncs PLN readings with optimistic revisions and empties them on account reset', async () => {
+    app = createApiApp(new SqliteBudgetRepository(database), testAuth)
+    const data = [{ id: 'r1', date: '2026-01-01', sequence: 0, remainingMilliKwh: 68_000 }]
+    expect((await request(app).get('/api/electricity').expect(200)).body).toEqual({ revision: 0, data: null })
+    expect((await request(app).put('/api/electricity').send({ baseRevision: 0, data }).expect(200)).body).toEqual({ revision: 1 })
+    await request(app).put('/api/electricity').send({ baseRevision: 0, data }).expect(409)
+    await request(app).put('/api/electricity').send({ baseRevision: 1, data: 'nope' }).expect(400)
+    expect((await request(app).get('/api/electricity').expect(200)).body).toEqual({ revision: 1, data })
+
+    await request(app).delete('/api/account/data').set('x-kinsen-data-generation', '0').expect(200)
+    expect((await request(app).get('/api/electricity').expect(200)).body).toEqual({ revision: 2, data: null })
+  })
+
   it('syncs asset snapshots with optimistic revisions', async () => {
     app = createApiApp(new SqliteBudgetRepository(database), testAuth)
     const data = { assets: [{ id: 'a1' }], assetEntries: [], valuations: [], liabilities: [], liabilityEntries: [] }
