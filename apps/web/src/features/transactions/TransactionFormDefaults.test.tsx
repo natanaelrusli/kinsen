@@ -47,3 +47,16 @@ it('creates a category inline and uses it for the expense', async () => {
   await waitFor(() => expect(added).toEqual(['Pets']))
   await waitFor(() => expect(screen.queryByRole('textbox', { name: /Category name/ })).not.toBeInTheDocument())
 })
+
+it('sets the chosen account as the default when asked', async () => {
+  setup({ saveTransaction: async () => {} })
+  const user = userEvent.setup()
+  render(<TransactionForm open onClose={vi.fn()} />)
+  await user.type(screen.getByRole('textbox', { name: /Amount/ }), '25000')
+  await user.type(screen.getByRole('textbox', { name: /Description/ }), 'Lunch')
+  await user.click(screen.getByRole('combobox', { name: /^Paid from/ }))
+  await user.click(await screen.findByRole('option', { name: /Cash/ }))
+  await user.click(await screen.findByRole('switch', { name: /default account/i }))
+  await user.click(screen.getByRole('button', { name: 'Save expense' }))
+  await waitFor(() => expect(useSettingsStore.getState().defaultPaidFromAssetId).toBe('cash'))
+})

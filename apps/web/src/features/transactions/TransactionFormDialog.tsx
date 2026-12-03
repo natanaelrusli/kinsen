@@ -3,6 +3,7 @@ import { DialogForm, DialogFormSection } from '../../shared/components/DialogFor
 import { AstryxDateField, CurrencyAmountField, AstryxSelectField, AstryxTextField } from '../../shared/components/AstryxFields'
 import { formatDate } from '../../shared/format/date'
 import { formatIdr } from '../../shared/format/money'
+import { DefaultAccountToggle } from './DefaultAccountToggle'
 import { NewExpenseCategory } from './NewExpenseCategory'
 import { useTransactionForm, type TransactionFormProps } from './useTransactionForm'
 
@@ -10,7 +11,7 @@ export function TransactionFormDialog(props: TransactionFormProps) {
   const { open, onClose } = props
   const {
     control, onSubmit, validationIssues, validationAttempt, submitError, saving, assetStatus, initial, period,
-    categories, eligibleOccurrences, paidFromAssets, title, submitLabel, isSubmitDisabled, linkedOccurrenceChanged, categoryCreated,
+    categories, categoryRemaining, canMakeDefault, makeDefault, setMakeDefault, eligibleOccurrences, paidFromAssets, title, submitLabel, isSubmitDisabled, linkedOccurrenceChanged, categoryCreated,
   } = useTransactionForm(props)
 
   return (
@@ -39,7 +40,7 @@ export function TransactionFormDialog(props: TransactionFormProps) {
             name="categoryId"
             label="Category"
             placeholder="Choose category"
-            options={categories.map((category) => ({ value: category.id, label: category.name }))}
+            options={categories.map((category) => ({ value: category.id, label: categoryRemaining[category.id] ? `${category.name} · ${categoryRemaining[category.id]}` : category.name }))}
             className="field"
           />
           <AstryxDateField control={control} name="date" label="Date" min={period?.startDate} max={period?.endDate} className="field" />
@@ -77,6 +78,7 @@ export function TransactionFormDialog(props: TransactionFormProps) {
               ]}
               className="field"
             />
+            <DefaultAccountToggle visible={canMakeDefault} value={makeDefault} onChange={setMakeDefault} />
             {assetStatus === 'error' && <p className="field-error" role="alert">{initial ? 'Tracked accounts could not be loaded. Reopen after storage is available to preserve any existing Paid from link.' : 'Tracked accounts could not be loaded. You can still save this expense without a Paid from link.'}</p>}
       </DialogFormSection>
     </DialogForm>

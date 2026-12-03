@@ -4,7 +4,6 @@ import { BottomSheet } from '@astryxdesign/core/BottomSheet'
 import { Button } from '@astryxdesign/core/Button'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { Link } from '@astryxdesign/core/Link'
-import { Stack } from '@astryxdesign/core/Stack'
 import type { DateOnly } from '@kinsen/budget-domain'
 import { CategoryIcon } from '../../shared/components/CategoryIcon'
 import { Icon } from '../../shared/components/Icon'
@@ -12,6 +11,7 @@ import { MobileDateField } from '../../shared/components/MobileDateField'
 import { AstryxSelectField, AstryxTextField, CurrencyAmountField } from '../../shared/components/AstryxFields'
 import { formatDate } from '../../shared/format/date'
 import { formatIdr } from '../../shared/format/money'
+import { DefaultAccountToggle } from './DefaultAccountToggle'
 import { NewExpenseCategory } from './NewExpenseCategory'
 import { useTransactionForm, type TransactionFormProps } from './useTransactionForm'
 
@@ -24,7 +24,7 @@ export function TransactionFormSheet(props: TransactionFormProps) {
   const { open, onClose } = props
   const {
     control, onSubmit, validationIssues, validationAttempt, submitError, saving, assetStatus, isDirty, period, today,
-    categories, eligibleOccurrences, paidFromAssets, title, submitLabel, isSubmitDisabled, linkedOccurrenceChanged, categoryCreated,
+    categories, categoryRemaining, canMakeDefault, makeDefault, setMakeDefault, eligibleOccurrences, paidFromAssets, title, submitLabel, isSubmitDisabled, linkedOccurrenceChanged, categoryCreated,
   } = useTransactionForm(props)
   const [showMore, setShowMore] = useState(false)
   const errorRef = useRef<HTMLElement | null>(null)
@@ -66,57 +66,67 @@ export function TransactionFormSheet(props: TransactionFormProps) {
                     className="expense-sheet-chip"
                     onClick={() => field.onChange(category.id)}>
                     <CategoryIcon icon={category.icon} color={category.color} size={14} />
-                    {category.name}
+                    <span className="expense-sheet-chip-text">
+                      {category.name}
+                      {categoryRemaining[category.id] && <small className="expense-sheet-chip-remaining">{categoryRemaining[category.id]}</small>}
+                    </span>
                   </button>
                 ))}
+                <NewExpenseCategory onCreated={categoryCreated} triggerClassName="expense-sheet-chip expense-sheet-chip-add" />
               </div>
             )}
-            <NewExpenseCategory onCreated={categoryCreated} />
+            {categories.length === 0 && <NewExpenseCategory onCreated={categoryCreated} />}
             {fieldState.error && <p className="field-error" role="alert">{fieldState.error.message}</p>}
           </fieldset>
         )} />
 
         <MobileDateField control={control} name="date" label="Date" today={today as DateOnly | ''} min={period?.startDate} max={period?.endDate} />
 
-        <Button
-          label={showMore ? 'Hide extra options' : 'Link a bill or account'}
-          type="button"
-          variant="ghost"
-          className="expense-sheet-more"
-          aria-expanded={showMore}
-          onClick={() => setShowMore((value) => !value)}
-        />
-        {showMore && (
-          <Stack direction="vertical" gap={3}>
-            <AstryxSelectField
-              control={control}
-              name="commitmentKey"
-              label="Link to a commitment"
-              isOptional
-              placeholder="Not linked"
-              options={[
-                { value: '', label: 'Not linked' },
-                ...eligibleOccurrences.map((occurrence) => ({
-                  value: `${occurrence.plannedExpenseId}|${occurrence.dueDate}`,
-                  label: `${occurrence.name} · ${formatDate(occurrence.dueDate, { day: 'numeric', month: 'short' })} · ${formatIdr(occurrence.outstandingAmount)} left`,
-                })),
-              ]}
-              onValueChange={linkedOccurrenceChanged}
-              className="field"
+        {paidFromAssets.length > 0 && (
+          <AstryxSelectField
+            control={control}
+            name="paidFromAssetId"
+            label="Paid from"
+            isOptional
+            options={[
+              { value: '', label: 'Not linked to a tracked account' },
+              ...paidFromAssets.map((asset) => ({ value: asset.id, label: `${asset.name} · ${asset.institution}` })),
+            ]}
+            className="field"
+          />
+        )}
+        <DefaultAccountToggle visible={canMakeDefault} value={makeDefault} onChange={setMakeDefault} />
+        {assetStatus === 'error' && <p className="field-error" role="alert">Tracked accounts could not be loaded. You can still save without a Paid from link.</p>}
+
+        {eligibleOccurrences.length > 0 && (
+          <>
+            <Button
+              label={showMore ? 'Hide bill link' : 'Link to a planned bill'}
+              type="button"
+              variant="ghost"
+              className="expense-sheet-more"
+              aria-expanded={showMore}
+              onClick={() => setShowMore((value) => !value)}
             />
-            <AstryxSelectField
-              control={control}
-              name="paidFromAssetId"
-              label="Paid from"
-              isOptional
-              options={[
-                { value: '', label: 'Not linked to a tracked account' },
-                ...paidFromAssets.map((asset) => ({ value: asset.id, label: `${asset.name} · ${asset.institution}` })),
-              ]}
-              className="field"
-            />
-            {assetStatus === 'error' && <p className="field-error" role="alert">Tracked accounts could not be loaded. You can still save without a Paid from link.</p>}
-          </Stack>
+            {showMore && (
+              <AstryxSelectField
+                control={control}
+                name="commitmentKey"
+                label="Link to a commitment"
+                isOptional
+                placeholder="Not linked"
+                options={[
+                  { value: '', label: 'Not linked' },
+                  ...eligibleOccurrences.map((occurrence) => ({
+                    value: `${occurrence.plannedExpenseId}|${occurrence.dueDate}`,
+                    label: `${occurrence.name} · ${formatDate(occurrence.dueDate, { day: 'numeric', month: 'short' })} · ${formatIdr(occurrence.outstandingAmount)} left`,
+                  })),
+                ]}
+                onValueChange={linkedOccurrenceChanged}
+                className="field"
+              />
+            )}
+          </>
         )}
 
         {issues.length > 0 && (
