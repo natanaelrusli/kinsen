@@ -1169,20 +1169,23 @@ a:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
 }
 
 /* Mobile expense bottom sheet: 48px+ touch targets, amount first, sticky save. */
-.expense-sheet { display: flex; flex-direction: column; gap: var(--spacing-4); padding: var(--spacing-4) var(--spacing-4) 0; }
+.expense-sheet { display: flex; flex-direction: column; gap: var(--spacing-5, 1.25rem); padding: var(--spacing-4) var(--spacing-4) 0; }
 .expense-sheet-header { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-2); }
 .expense-sheet-empty { display: flex; min-height: var(--spacing-12); align-items: center; justify-content: space-between; gap: var(--spacing-3); padding: 0 var(--spacing-4); border: var(--border-width) dashed var(--color-border); border-radius: var(--radius-element); color: var(--color-text-secondary); font-size: var(--font-size-sm); text-decoration: none; }
 .expense-sheet-empty-action { display: inline-flex; align-items: center; gap: var(--spacing-1); color: var(--color-text-accent); font-weight: var(--font-weight-semibold); }
 .expense-sheet-title { margin: 0; font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); }
-.expense-sheet-amount input { min-height: var(--spacing-14, 3.5rem); font-size: var(--font-size-2xl); font-weight: var(--font-weight-semibold); }
+.expense-sheet-amount input { min-height: var(--spacing-14, 3.5rem); font-size: calc(var(--font-size-2xl) * 1.25); font-weight: var(--font-weight-semibold); font-variant-numeric: tabular-nums; }
 .expense-sheet-group { display: flex; flex-direction: column; gap: var(--spacing-2); min-width: 0; margin: 0; padding: 0; border: 0; }
-.expense-sheet-group legend { padding: 0; color: var(--color-text-secondary); font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); }
-.expense-sheet-chips { display: flex; gap: var(--spacing-2); overflow-x: auto; padding-bottom: var(--spacing-1); scroll-snap-type: x proximity; scrollbar-width: none; }
-.expense-sheet-chip { flex: 0 0 auto; min-height: var(--spacing-12); padding: 0 var(--spacing-4); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-full); background: var(--color-background-surface); color: var(--color-text-primary); font: inherit; scroll-snap-align: start; touch-action: manipulation; }
+.expense-sheet-group legend { padding: 0; color: var(--color-text-secondary); font-size: inherit; font-weight: inherit; }
+.expense-sheet-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--spacing-2); }
+.expense-sheet-chip { display: flex; align-items: center; justify-content: flex-start; gap: var(--spacing-2); min-width: 0; min-height: var(--spacing-12, 3rem); padding: var(--spacing-1) var(--spacing-3); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-md); background: var(--color-background-surface); color: var(--color-text-primary); font: inherit; touch-action: manipulation; }
 .expense-sheet-chip[aria-checked="true"] { border-color: var(--color-text-accent); background: var(--color-accent-muted); color: var(--color-text-accent); font-weight: var(--font-weight-semibold); }
 .expense-sheet-chip:active { background: var(--color-background-muted); }
 .expense-sheet-chip:focus-visible { outline: var(--spacing-0-5) solid var(--color-text-accent); outline-offset: var(--spacing-0-5); }
-.expense-sheet-more { align-self: flex-start; min-height: var(--spacing-12); }
+.expense-sheet-chip-add { border-style: dashed; background: transparent; color: var(--color-text-secondary); }
+.expense-sheet-chips .new-expense-category { grid-column: 1 / -1; }
+.expense-sheet-chip-add { justify-content: center; }
+.expense-sheet-more { align-self: flex-start; min-height: var(--spacing-11); margin-block: calc(var(--spacing-2) * -1); }
 .expense-sheet-actions { margin-top: auto; position: sticky; z-index: 1; bottom: 0; margin: 0 calc(-1 * var(--spacing-4)); padding: var(--spacing-3) var(--spacing-4) max(var(--spacing-3), env(safe-area-inset-bottom)); border-top: var(--border-width) solid var(--color-border); background: var(--color-background-surface); }
 .expense-sheet-save { width: 100%; min-height: var(--spacing-14, 3.5rem); }
 .mobile-date-field { display: flex; flex-direction: column; gap: var(--spacing-2); }
@@ -1216,7 +1219,6 @@ a:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
 .category-icon-option { display: inline-flex; align-items: center; justify-content: center; min-height: var(--spacing-11); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-element); background: var(--color-background-surface); color: var(--color-text-secondary); touch-action: manipulation; }
 .category-icon-option[aria-checked="true"] { border-color: var(--color-text-accent); background: var(--color-accent-muted); color: var(--color-text-accent); }
 .category-icon-option:focus-visible { outline: var(--spacing-0-5) solid var(--color-text-accent); outline-offset: var(--spacing-0-5); }
-.expense-sheet-chip { display: inline-flex; align-items: center; gap: var(--spacing-2); }
 .new-recurring-type { padding: var(--spacing-3); border: var(--border-width) dashed var(--color-border); border-radius: var(--radius-element); }
 .new-recurring-type-trigger { align-self: flex-start; }
 
@@ -1372,3 +1374,10 @@ a:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
   .health-gauge-fill, .health-gauge-needle { transition: none; }
   .streak-flame { animation: none !important; }
 }
+
+.expense-sheet-chip-text { display: flex; min-width: 0; flex: 1; flex-direction: column; align-items: flex-start; line-height: 1.25; text-align: start; }
+.expense-sheet-chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.expense-sheet-chip-remaining { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.expense-sheet-chip-remaining { color: var(--muted); font-size: var(--font-size-xs, .75rem); font-weight: var(--font-weight-regular, 400); }
+.mobile-date-field .expense-sheet-chip { justify-content: center; }
+.expense-sheet .astryx-field, .expense-sheet-group { gap: var(--spacing-3); }

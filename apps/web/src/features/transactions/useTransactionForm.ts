@@ -1,10 +1,11 @@
 import { useLayoutEffect, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 import { useToast } from '@astryxdesign/core/Toast'
 import type { Category, DateOnly, Transaction } from '@kinsen/budget-domain'
 import { parseDateOnly } from '@kinsen/budget-domain/date-only'
+import { formatIdr } from '../../shared/format/money'
 import { newId } from '../../shared/format/id'
 import { announceExpenseSaved } from '../../shared/components/Celebration'
 import { useBudgetStore } from '../../shared/state/budget-store'
@@ -58,6 +59,7 @@ export function useTransactionForm({ open, initial = null, initialDate, linkedOc
   useLayoutEffect(() => {
     if (open && assetStatus === 'idle') void initializeAssets()
   }, [open, assetStatus, initializeAssets])
+  const [makeDefault, setMakeDefault] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [validationAttempt, setValidationAttempt] = useState(0)
   const period = snapshot?.period
@@ -82,8 +84,13 @@ export function useTransactionForm({ open, initial = null, initialDate, linkedOc
     shouldFocusError: false,
   })
 
+  const selectedAssetId = useWatch({ control, name: 'paidFromAssetId' })
+  /** Offered whenever an account is picked that is not already the default. */
+  const canMakeDefault = Boolean(selectedAssetId) && selectedAssetId !== preferredAccountId
+
   useLayoutEffect(() => {
     if (!open) return
+    setMakeDefault(false)
     setSubmitError(null)
     setValidationAttempt(0)
     reset(defaultValues)
@@ -101,6 +108,9 @@ export function useTransactionForm({ open, initial = null, initialDate, linkedOc
 
   const eligibleOccurrences = occurrences.filter((item) => item.outstandingAmount > 0 || (initial?.plannedExpenseId === item.plannedExpenseId && initial.plannedOccurrenceDate === item.dueDate))
   const categories = snapshot?.categories ?? []
+  /** Short "Rp X left" / "Rp X over" text per category; categories without an allocation have none. */
+  const categoryRemaining = Object.fromEntries((overview?.categorySummaries ?? []).flatMap(({ category, remainingAllocation, overspent }) =>
+    category.allocation > 0 ? [[category.id, overspent ? `${formatIdr(-remainingAllocation)} over` : `${formatIdr(remainingAllocation)} left`]] : []))
 
   const onSubmit = handleSubmit(async (values) => {
     setSubmitError(null)
@@ -118,6 +128,7 @@ export function useTransactionForm({ open, initial = null, initialDate, linkedOc
     }
     try {
       await runMutation((useCases) => useCases.saveTransaction(transaction, values.paidFromAssetId || null))
+      if (makeDefault && values.paidFromAssetId) useSettingsStore.getState().setDefaultPaidFromAssetId(values.paidFromAssetId)
       if (linkedAssetEntry || values.paidFromAssetId) void useAssetStore.getState().refresh().catch(() => undefined)
       if (!initial) {
         // The celebration replaces the toast whenever it will actually be visible.
@@ -135,7 +146,7 @@ export function useTransactionForm({ open, initial = null, initialDate, linkedOc
 
   return {
     control, setValue, onSubmit, validationIssues, validationAttempt, submitError, saving, assetStatus, isDirty,
-    initial, period, today, categories, eligibleOccurrences, paidFromAssets,
+    initial, period, today, categories, categoryRemaining, canMakeDefault, makeDefault, setMakeDefault, eligibleOccurrences, paidFromAssets,
     title: initial ? 'Edit expense' : 'Add expense',
     submitLabel: assetStatus === 'loading' && initial ? 'Loading accounts…' : 'Save expense',
     isSubmitDisabled: Boolean(initial && assetStatus !== 'ready'),
