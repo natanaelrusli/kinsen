@@ -881,8 +881,10 @@ a:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
   /* body's min-height: 100vh is taller than the 100dvh workspace while a mobile browser's toolbar is
      showing, which made the whole shell scroll and rubber-band. Only <main> should scroll. */
   html:has(.app-workspace), body:has(.app-workspace) { height: 100dvh; min-height: 0; overflow: hidden; overscroll-behavior: none; }
-  .app-workspace { display: grid; height: 100dvh; grid-template-rows: minmax(0, 1fr) auto; overflow: hidden; }
-  .app-workspace > .app-frame { min-height: 0; height: 100%; }
+  /* An implicit auto column sizes to the widest min-content on the page, so one wide table stretched the whole shell
+     past the phone viewport. Pin it to the viewport so wide content scrolls inside its own container instead. */
+  .app-workspace { display: grid; height: 100dvh; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; overflow: hidden; }
+  .app-workspace > .app-frame { min-width: 0; min-height: 0; height: 100%; }
   .app-frame [role="main"] { min-width: 0; scroll-padding-block: var(--spacing-4); }
   .app-top-nav { padding-top: calc(var(--spacing-3) + env(safe-area-inset-top)); padding-inline: max(var(--spacing-3), env(safe-area-inset-left)) max(var(--spacing-3), env(safe-area-inset-right)); }
   .topbar-page-title { display: none; }
