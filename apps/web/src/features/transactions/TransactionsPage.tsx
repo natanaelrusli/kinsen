@@ -13,6 +13,7 @@ import { LoadErrorState, PageHeader } from '../../shared/components/Primitives'
 import { PageSkeleton } from '../../shared/components/PageSkeleton'
 import { ConfirmationDialog } from '../../shared/components/ConfirmationDialog'
 import { useBudgetStore } from '../../shared/state/budget-store'
+import { ExportPdfDialog } from '../export/ExportPdfDialog'
 import { TransactionForm } from './TransactionForm'
 import { TransactionRow } from './TransactionRow'
 import { useUndoableTransactionDelete } from './useUndoableTransactionDelete'
@@ -44,6 +45,7 @@ export function TransactionsPage() {
   const overview = useBudgetStore((state) => state.overview)
   const runMutation = useBudgetStore((state) => state.runMutation)
   const [formOpen, setFormOpen] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
   const [editing, setEditing] = useState<Transaction | null>(null)
   const [page, setPage] = useState(1)
   const [searchParams, setSearchParams] = useSearchParams()
@@ -138,7 +140,7 @@ export function TransactionsPage() {
 
   return (
     <>
-      <PageHeader eyebrow="WHAT YOU SPENT" title="Activity" description="Every recorded expense, with the actuals that shape today's number." actions={<><Button label="Export PDF" variant="secondary" href="/settings?section=export" icon={<Icon name="receipt" size={17} />} /><Button label="New expense" className="button button-primary" variant="primary" type="button" onClick={() => { setEditing(null); setFormOpen(true) }} icon={<Icon name="plus" size={18} />}></Button></>} />
+      <PageHeader eyebrow="WHAT YOU SPENT" title="Activity" description="Every recorded expense, with the actuals that shape today's number." actions={<><Button label="Export PDF" variant="secondary" type="button" onClick={() => setExportOpen(true)} icon={<Icon name="receipt" size={17} />} /><Button label="New expense" className="button button-primary" variant="primary" type="button" onClick={() => { setEditing(null); setFormOpen(true) }} icon={<Icon name="plus" size={18} />}></Button></>} />
       <div className="activity-summary-row"><div><span className="stat-label">Spent this period</span><strong>{formatIdr(overview.actualSpent)}</strong></div><div className="activity-summary-caption"><Icon name="receipt" size={18} /><span>{transactions.length} recorded {transactions.length === 1 ? 'expense' : 'expenses'}</span></div></div>
       <section className="section-block activity-section">
         <div className="section-heading"><div><p className="eyebrow">TRANSACTION HISTORY</p><h2>Recent activity</h2></div><TextInput label="Search activity" isLabelHidden className="search-field" startIcon={<Icon name="search" size={17} />} placeholder="Search activity" value={query} onChange={(value) => {
@@ -163,6 +165,7 @@ export function TransactionsPage() {
         <RecordPagination count={matchingTransactions.length} page={currentPage} onPageChange={setPage} />
       </section>
       <TransactionForm open={formOpen} initial={editing} onClose={() => { setFormOpen(false); setEditing(null) }} />
+      <ExportPdfDialog open={exportOpen} onClose={() => setExportOpen(false)} />
       <ConfirmationDialog
         open={confirmingTransaction !== null}
         title={confirmingTransaction ? `Delete “${confirmingTransaction.description}”?` : 'Delete expense?'}

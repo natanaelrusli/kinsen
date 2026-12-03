@@ -139,7 +139,7 @@ class RouteErrorBoundary extends Component<{ children: ReactNode }, { failed: bo
 
 function RouteContent() {
   const location = useLocation()
-  return <RouteErrorBoundary key={location.key}><Suspense fallback={<RouteSkeleton />}><Outlet /></Suspense></RouteErrorBoundary>
+  return <RouteErrorBoundary key={location.pathname}><Suspense fallback={<RouteSkeleton />}><Outlet /></Suspense></RouteErrorBoundary>
 }
 
 
