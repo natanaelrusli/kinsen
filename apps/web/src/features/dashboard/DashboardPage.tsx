@@ -18,6 +18,7 @@ import { TransactionForm } from '../transactions/TransactionForm'
 import { TransactionRow } from '../transactions/TransactionRow'
 import { useUndoableTransactionDelete } from '../transactions/useUndoableTransactionDelete'
 import { useBudgetStore } from '../../shared/state/budget-store'
+import { readSubscriptions } from '../subscriptions/subscription-storage'
 import { calculateFinancialPosition, spendingAverages, summarizeSubscriptions, type DayTypeAverage } from '@kinsen/budget-domain'
 import { localToday } from '../../shared/format/date'
 import { useAssetStore } from '../../shared/state/asset-store'
@@ -66,7 +67,7 @@ export function DashboardPage() {
   const goldHoldings = assetData.assets.filter(asset => asset.goldPricing && !asset.archivedAt && asset.createdAt <= (overview?.today ?? localToday()))
   const dashboardSections = useSettingsStore((state) => state.dashboardSections)
   const assetPosition = useMemo(() => calculateFinancialPosition(assetData, overview?.today ?? localToday()), [assetData, overview?.today])
-  const subscriptionSummary = useMemo(() => snapshot && overview ? summarizeSubscriptions(snapshot, overview.today) : null, [snapshot, overview])
+  const subscriptionSummary = useMemo(() => snapshot && overview ? summarizeSubscriptions({ ...snapshot, subscriptions: readSubscriptions() }, overview.today) : null, [snapshot, overview])
   const weekdayTarget = useSettingsStore((state) => state.weekdayAverageTarget)
   const weekendTarget = useSettingsStore((state) => state.weekendAverageTarget)
   const averages = useMemo(() => snapshot && overview ? spendingAverages(snapshot, overview.today) : null, [snapshot, overview])
