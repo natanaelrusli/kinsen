@@ -1,3 +1,4 @@
+import type { DateOnly } from '@kinsen/budget-domain'
 import { Grid } from '@astryxdesign/core/Grid'
 import { DialogForm, DialogFormSection } from '../../shared/components/DialogForm'
 import { AstryxDateField, CurrencyAmountField, AstryxSelectField, AstryxTextField } from '../../shared/components/AstryxFields'
@@ -5,13 +6,14 @@ import { formatDate } from '../../shared/format/date'
 import { formatIdr } from '../../shared/format/money'
 import { DefaultAccountToggle } from './DefaultAccountToggle'
 import { NewExpenseCategory } from './NewExpenseCategory'
+import { PasteNotification } from './PasteNotification'
 import { useTransactionForm, type TransactionFormProps } from './useTransactionForm'
 
 export function TransactionFormDialog(props: TransactionFormProps) {
   const { open, onClose } = props
   const {
     control, onSubmit, validationIssues, validationAttempt, submitError, saving, assetStatus, initial, period,
-    categories, categoryRemaining, canMakeDefault, makeDefault, setMakeDefault, eligibleOccurrences, paidFromAssets, title, submitLabel, isSubmitDisabled, linkedOccurrenceChanged, categoryCreated,
+    categories, categoryRemaining, canMakeDefault, makeDefault, setMakeDefault, eligibleOccurrences, paidFromAssets, title, submitLabel, isSubmitDisabled, linkedOccurrenceChanged, categoryCreated, applyNotification, today,
   } = useTransactionForm(props)
 
   return (
@@ -33,6 +35,7 @@ export function TransactionFormDialog(props: TransactionFormProps) {
         description="Add a description, category, and date."
         lead={<CurrencyAmountField control={control} name="amount" label="Amount" prefix={<span aria-hidden="true">Rp</span>} description="Whole rupiah only." className="field dialog-form-amount-control" />}
       >
+        {!initial && period && <PasteNotification today={today as DateOnly} onParsed={applyNotification} />}
         <AstryxTextField control={control} name="description" label="Description" autoComplete="off" maxLength={100} className="field" />
         <Grid columns={{ minWidth: 220, max: 2 }} gap={3}>
           <AstryxSelectField

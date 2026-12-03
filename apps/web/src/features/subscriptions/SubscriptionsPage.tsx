@@ -12,14 +12,10 @@ import { PageSkeleton } from '../../shared/components/PageSkeleton'
 import { ConfirmationDialog } from '../../shared/components/ConfirmationDialog'
 import { useBudgetStore } from '../../shared/state/budget-store'
 import { SubscriptionForm } from './SubscriptionForm'
+import { readSubscriptions, writeSubscriptions } from './subscription-storage'
 
-const storageKey = 'kinsen-subscriptions-v1'
 const cadenceLabels = { WEEKLY: 'Weekly', MONTHLY: 'Monthly', QUARTERLY: 'Quarterly', YEARLY: 'Yearly' } as const
 const cyclesPerYear = { WEEKLY: 52, MONTHLY: 12, QUARTERLY: 4, YEARLY: 1 } as const
-
-function readSubscriptions(): Subscription[] {
-  try { return JSON.parse(localStorage.getItem(storageKey) ?? '[]') as Subscription[] } catch { return [] }
-}
 
 /** First renewal on or after today; the stored due date is only the schedule's anchor. */
 function nextRenewal(subscription: Subscription, today: DateOnly): DateOnly | null {
@@ -53,7 +49,7 @@ export function SubscriptionsPage() {
 
   function persist(next: Subscription[]) {
     setSubscriptions(next)
-    localStorage.setItem(storageKey, JSON.stringify(next))
+    writeSubscriptions(next)
     void refresh()
   }
 

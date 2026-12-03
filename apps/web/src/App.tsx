@@ -12,6 +12,7 @@ const DashboardPage = lazy(() => import('./features/dashboard/DashboardPage').th
 const ReportsPage = lazy(() => import('./features/reports/ReportsPage').then(({ ReportsPage }) => ({ default: ReportsPage })))
 const CalendarPage = lazy(() => import('./features/calendar/CalendarPage').then(({ CalendarPage }) => ({ default: CalendarPage })))
 const CommitmentsPage = lazy(() => import('./features/commitments/CommitmentsPage').then(({ CommitmentsPage }) => ({ default: CommitmentsPage })))
+const AnnualFundsPage = lazy(() => import('./features/annual-funds/AnnualFundsPage').then(({ AnnualFundsPage }) => ({ default: AnnualFundsPage })))
 const SubscriptionsPage = lazy(() => import('./features/subscriptions/SubscriptionsPage').then(({ SubscriptionsPage }) => ({ default: SubscriptionsPage })))
 const TransactionsPage = lazy(() => import('./features/transactions/TransactionsPage').then(({ TransactionsPage }) => ({ default: TransactionsPage })))
 const BudgetPage = lazy(() => import('./features/budget/BudgetPage').then(({ BudgetPage }) => ({ default: BudgetPage })))
@@ -154,6 +155,7 @@ function BudgetApplication() {
             <Route index element={<DashboardPage />} />
             <Route path="calendar" element={<CalendarPage />} />
             <Route path="commitments" element={<CommitmentsPage />} />
+            <Route path="annual-funds" element={<AnnualFundsPage />} />
             <Route path="subscriptions" element={<SubscriptionsPage />} />
             <Route path="activity" element={<TransactionsPage />} />
             <Route path="reports" element={<ReportsPage />} />

@@ -13,6 +13,7 @@ import { formatDate } from '../../shared/format/date'
 import { formatIdr } from '../../shared/format/money'
 import { DefaultAccountToggle } from './DefaultAccountToggle'
 import { NewExpenseCategory } from './NewExpenseCategory'
+import { PasteNotification } from './PasteNotification'
 import { useTransactionForm, type TransactionFormProps } from './useTransactionForm'
 
 /**
@@ -24,7 +25,7 @@ export function TransactionFormSheet(props: TransactionFormProps) {
   const { open, onClose } = props
   const {
     control, onSubmit, validationIssues, validationAttempt, submitError, saving, assetStatus, isDirty, period, today,
-    categories, categoryRemaining, canMakeDefault, makeDefault, setMakeDefault, eligibleOccurrences, paidFromAssets, title, submitLabel, isSubmitDisabled, linkedOccurrenceChanged, categoryCreated,
+    categories, categoryRemaining, canMakeDefault, makeDefault, setMakeDefault, eligibleOccurrences, paidFromAssets, title, submitLabel, isSubmitDisabled, linkedOccurrenceChanged, categoryCreated, applyNotification, initial,
   } = useTransactionForm(props)
   const [showMore, setShowMore] = useState(false)
   const errorRef = useRef<HTMLElement | null>(null)
@@ -43,6 +44,8 @@ export function TransactionFormSheet(props: TransactionFormProps) {
           <h2 className="expense-sheet-title">{title}</h2>
           <IconButton label="Close" variant="ghost" icon={<Icon name="close" size={20} />} onClick={onClose} isDisabled={saving} />
         </header>
+
+        {!initial && period && <PasteNotification today={today as DateOnly} onParsed={applyNotification} triggerClassName="expense-sheet-paste" />}
 
         <CurrencyAmountField control={control} name="amount" label="Amount" prefix={<span aria-hidden="true">Rp</span>} className="field expense-sheet-amount" />
         <AstryxTextField control={control} name="description" label="Description" autoComplete="off" maxLength={100} className="field" />

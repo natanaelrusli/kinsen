@@ -125,3 +125,29 @@ describe('celebrationShowsFeedback', () => {
     expect(celebrationShowsFeedback({ ...on, cheerTone: 'off', playfulMotion: false })).toBe(false)
   })
 })
+
+describe('reminder preferences', () => {
+  beforeEach(() => window.localStorage.clear())
+  afterEach(() => { window.localStorage.clear(); vi.resetModules() })
+
+  it('defaults to a 3-day lead, notifications off and the attention card visible', () => {
+    expect(defaultPreferences).toMatchObject({ reminderLeadDays: 3, notificationsEnabled: false, eveningNudge: false })
+    expect(defaultPreferences.dashboardSections.attention).toBe(true)
+  })
+
+  it('persists reminder preferences across a reload', async () => {
+    const { store } = await reloadFromStorage()
+    store.getState().setReminderLeadDays(7)
+    store.getState().setNotificationsEnabled(true)
+    store.getState().setEveningNudge(true)
+    const reloaded = (await reloadFromStorage()).state
+    expect(reloaded).toMatchObject({ reminderLeadDays: 7, notificationsEnabled: true, eveningNudge: true })
+  })
+
+  it('falls back to defaults for invalid stored values and shows attention for old saves', async () => {
+    const state = await storeWith({ reminderLeadDays: 5, notificationsEnabled: 'yes', eveningNudge: 1, dashboardSections: { summary: false } })
+    expect(state).toMatchObject({ reminderLeadDays: 3, notificationsEnabled: false, eveningNudge: false })
+    expect(state.dashboardSections.attention).toBe(true)
+    expect(state.dashboardSections.summary).toBe(false)
+  })
+})

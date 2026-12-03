@@ -53,6 +53,8 @@ export default defineConfig({
       workbox: {
         navigateFallback: '/index.html',
         globPatterns: ['**/*.{js,css,html,svg,woff2}'],
+        // Adds the notificationclick handler to the generated worker.
+        importScripts: ['notification-click.js'],
       },
     }),
   ],

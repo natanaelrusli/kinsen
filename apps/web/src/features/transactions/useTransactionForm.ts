@@ -150,6 +150,18 @@ export function useTransactionForm({ open, initial = null, initialDate, linkedOc
     title: initial ? 'Edit expense' : 'Add expense',
     submitLabel: assetStatus === 'loading' && initial ? 'Loading accounts…' : 'Save expense',
     isSubmitDisabled: Boolean(initial && assetStatus !== 'ready'),
+    /** Prefills from a parsed bank notification. A date outside the budget period is ignored. */
+    applyNotification: (result: { amount: number | null; date: DateOnly | null; description: string | null }): { dateIgnored: DateOnly | null } => {
+      const options = { shouldValidate: true, shouldDirty: true }
+      if (result.amount !== null) setValue('amount', result.amount, options)
+      if (result.description !== null) setValue('description', result.description, options)
+      if (result.date === null) return { dateIgnored: null }
+      if (period && result.date >= period.startDate && result.date <= period.endDate) {
+        setValue('date', result.date, options)
+        return { dateIgnored: null }
+      }
+      return { dateIgnored: result.date }
+    },
     categoryCreated: (category: Category) => setValue('categoryId', category.id, { shouldValidate: true, shouldDirty: true }),
     linkedOccurrenceChanged: (value: string) => {
       const occurrence = eligibleOccurrences.find((item) => `${item.plannedExpenseId}|${item.dueDate}` === value)

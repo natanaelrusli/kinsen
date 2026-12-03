@@ -9,10 +9,12 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Icon, type IconName } from '../../shared/components/Icon'
 import { backdropStyleOptions, cheerToneOptions, colorModeOptions, cornerStyleOptions, dashboardSectionOptions, headingStyleOptions, maxMobileNavItems, moneyStyleOptions, sidebarWidthOptions, surfaceStyleOptions, themeColorOptions, useSettingsStore } from '../../shared/state/settings-store'
+import { ReminderSettings } from './ReminderSettings'
 import { DefaultAccountSettings, SpendingAverageSettings } from './ExpenseSettings'
 import { MobileNavEditor } from './MobileNavEditor'
 import { BankEmailSettings } from './BankEmailSettings'
 import { ExportSettings } from '../export/ExportSettings'
+import { BackupSettings } from '../backup/BackupSettings'
 import { formatIdr } from '../../shared/format/money'
 import { useBudgetStore } from '../../shared/state/budget-store'
 import { defaultEssentialIds } from '@kinsen/budget-domain'
@@ -33,10 +35,12 @@ const categoryGroups: { heading: string; items: SettingsCategory[] }[] = [
     { value: 'mobile-nav', label: 'Mobile navigation', description: 'Pick the pages pinned to the bottom bar.', icon: 'settings' },
   ] },
   { heading: 'Feedback', items: [
+    { value: 'reminders', label: 'Reminders', description: 'Bills, renewals and PLN token alerts.', icon: 'activity' },
     { value: 'pace', label: 'Weekly pace', description: 'A gentle weekly view of days within your daily number.', icon: 'activity' },
     { value: 'celebrations', label: 'Celebrations', description: 'Little bursts and messages when you save an expense.', icon: 'check' },
   ] },
   { heading: 'Data', items: [
+    { value: 'backup', label: 'Backup & restore', description: 'Download your data or restore it from a file.', icon: 'receipt' },
     { value: 'export', label: 'Export PDF', description: 'Download your mutations or a budget report as a PDF.', icon: 'receipt' },
   ] },
   { heading: 'Integrations', items: [
@@ -336,6 +340,8 @@ export function SettingsPage() {
             </Stack>
           )}
 
+          {category.value === 'reminders' && <ReminderSettings />}
+
           {category.value === 'celebrations' && (
             <Stack gap={6}>
               <Stack className="settings-group" gap={3}>
@@ -398,6 +404,8 @@ export function SettingsPage() {
               <MobileNavEditor />
             </Stack>
           )}
+
+          {category.value === 'backup' && <BackupSettings />}
 
           {category.value === 'export' && <ExportSettings />}
 

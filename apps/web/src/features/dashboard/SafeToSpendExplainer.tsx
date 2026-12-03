@@ -2,6 +2,7 @@ import { Stack } from '@astryxdesign/core/Stack'
 import { Text } from '@astryxdesign/core/Text'
 import type { BudgetOverview } from '@kinsen/budget-domain'
 import { formatIdr } from '../../shared/format/money'
+import { ExplainerDialog } from '../../shared/components/ExplainerDialog'
 
 /** Shows how Safe to Spend Today is worked out, using the user's own numbers. */
 export function SafeToSpendExplainer({ overview }: { overview: BudgetOverview }) {
@@ -17,8 +18,7 @@ export function SafeToSpendExplainer({ overview }: { overview: BudgetOverview })
     ['Protected reserve', `− ${formatIdr(protectedReserve)}`, ''],
   ]
   return (
-    <details className="safe-explainer">
-      <summary>How is this calculated?</summary>
+    <ExplainerDialog triggerLabel="How is this calculated?" title="How is this calculated?" description="Safe to spend today, using your own numbers." triggerClassName="safe-explainer">
       <Stack className="safe-explainer-body" gap={3}>
         <Stack as="dl" className="safe-explainer-rows" gap={0}>
           {rows.map(([label, value, hint]) => (
@@ -35,6 +35,6 @@ export function SafeToSpendExplainer({ overview }: { overview: BudgetOverview })
           It is recalculated every day. Spend less than this today and the leftover is shared across the remaining days, so tomorrow’s number is higher{tomorrow !== null ? ` (about ${formatIdr(tomorrow)} if you spend nothing more today)` : ''}. Spend more and it drops. Paying a bill you already set aside money for does not change it, and it never goes below zero.
         </Text>
       </Stack>
-    </details>
+    </ExplainerDialog>
   )
 }

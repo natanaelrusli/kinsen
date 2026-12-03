@@ -554,6 +554,17 @@ const lifetimeSpendingValue = lifetimeHasRecordedPurchase && metrics.totalRecord
 
       <Grid columns={4} gap={3} className="electricity-metric-grid">
         <MetricCard
+          label="Current estimated balance"
+          icon="electricity"
+          value={metrics.estimatedCurrentBalanceKwh === null ? 'Not enough data' : formatKwh(metrics.estimatedCurrentBalanceKwh)}
+          detail={metrics.estimatedCurrentBalanceKwh === null
+            ? 'Needs readings on two different dates to estimate daily use.'
+            : metrics.readingAgeDays
+              ? `Latest reading minus ${metricNumber.format(metrics.averageDailyKwh ?? 0)} kWh/day for ${metrics.readingAgeDays} ${metrics.readingAgeDays === 1 ? 'day' : 'days'}. An estimate, not a meter reading.`
+              : 'Read today, so it matches the latest balance.'}
+          status={metrics.estimatedCurrentBalanceKwh === null ? 'warning' : undefined}
+        />
+        <MetricCard
           label="Latest balance"
           icon="electricity"
           gauge={peakMilliKwh > 0 && ordered.length ? Math.min(100, ordered[ordered.length - 1]!.remainingMilliKwh / peakMilliKwh * 100) : null}

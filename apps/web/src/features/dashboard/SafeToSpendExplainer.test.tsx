@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { calculateOverview, createSampleSnapshot, type DateOnly } from '@kinsen/budget-domain'
 import { SafeToSpendExplainer } from './SafeToSpendExplainer'
@@ -10,7 +10,7 @@ describe('SafeToSpendExplainer', () => {
   it('walks through the calculation with the real numbers', () => {
     const overview = calculateOverview(createSampleSnapshot(today), today)
     render(<SafeToSpendExplainer overview={overview} />)
-    expect(screen.getByText('How is this calculated?')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'How is this calculated?' }))
     expect(screen.getByText('Total budget')).toBeInTheDocument()
     expect(screen.getByText('Unpaid commitments')).toBeInTheDocument()
     expect(screen.getByText(String(overview.remainingDays))).toBeInTheDocument()

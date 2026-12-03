@@ -109,6 +109,7 @@ describe('AppShell navigation', () => {
       'Calendar',
       'Commitments',
       'Subscriptions',
+      'Annual funds',
       'Activity',
       'Reports',
     ])
@@ -197,6 +198,7 @@ describe('AppShell navigation', () => {
       'Calendar',
       'Commitments',
       'Subscriptions',
+      'Annual funds',
       'Activity',
       'Reports',
     ])

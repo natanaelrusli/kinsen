@@ -162,6 +162,14 @@ Limits: request bodies are capped at 1 MiB, request timeouts are 30 s, and new s
 
 SQLite migrations run automatically when the API opens the database. `pnpm db:migrate` applies them explicitly. Stop the API and back up the database file before replacing or restoring it.
 
+## Backups
+
+Settings > Backup & restore downloads one JSON file (`kinsen-backup-YYYY-MM-DD.json`) from your browser; nothing is uploaded. It includes the budget (period, categories, planned expenses, transactions), assets and liabilities, PLN token readings, subscriptions and display preferences. It excludes the bank-email import settings (they contain a Gmail address), reminder history, navigation pane state and all sign-in data. Keep the file private: it holds your financial data.
+
+Restoring replaces everything: the budget on the server, assets on the server, and the budget, assets, PLN readings, subscriptions and preferences on this device. It needs a connection and a finished sync, requires typing a confirmation phrase, and downloads a safety backup of the current data first. Other devices pick up the restored budget and assets the next time they sync; PLN readings and subscriptions are stored per device, so restore on each device that should have them.
+
+In-app backups cover one account's data only. `make backup` still backs up the whole server SQLite database (every account), so keep using it for server backups.
+
 ## Clerk authentication
 
 The frontend uses `@clerk/react`; the API validates session tokens with `@clerk/express`. This React/Vite workspace is linked to Clerk application `app_3KIii8HfJsup41N5rwZcbEs9lJw`.

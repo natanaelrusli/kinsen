@@ -92,6 +92,7 @@ export const dashboardSectionOptions = [
   { value: 'summary', label: 'Budget summary', description: 'Actual spending, outstanding commitments, and protected reserve.' },
   { value: 'overview', label: 'Spending overview', description: 'Expenses, subscriptions, and commitments at a glance.' },
   { value: 'assets', label: 'Your assets', description: 'Your financial position, separate from daily spending.' },
+  { value: 'attention', label: 'Needs attention', description: 'Bills, renewals and PLN token reminders.' },
   { value: 'categories', label: 'Category pulse', description: 'Spending progress across your budget categories.' },
   { value: 'commitments', label: 'Still to pay', description: 'Upcoming and overdue planned expenses.' },
   { value: 'activity', label: 'Recent activity', description: 'Your latest expenses with edit and delete actions.' },
@@ -100,6 +101,9 @@ export const dashboardSectionOptions = [
 /** Bottom-bar slots besides the centered "New expense" button and "More". */
 export const maxMobileNavItems = 3
 export const defaultMobileNavIds: readonly string[] = ['overview', 'activity', 'assets']
+
+export const reminderLeadDayOptions = [1, 3, 7] as const
+export type ReminderLeadDays = (typeof reminderLeadDayOptions)[number]
 
 type DashboardSection = (typeof dashboardSectionOptions)[number]['value']
 type DashboardSections = Record<DashboardSection, boolean>
@@ -131,6 +135,12 @@ export type AppPreferences = {
   /** Expected average daily spend on Mon-Fri / Sat-Sun, in rupiah; null means no target. */
   weekdayAverageTarget: number | null
   weekendAverageTarget: number | null
+  /** How many days ahead of a due date reminders start. */
+  reminderLeadDays: ReminderLeadDays
+  /** Show browser notifications (only while permission is granted). */
+  notificationsEnabled: boolean
+  /** Evening nudge to log spending when nothing is logged yet. */
+  eveningNudge: boolean
 }
 
 type SettingsState = AppPreferences & {
@@ -156,6 +166,11 @@ type SettingsState = AppPreferences & {
   setDefaultPaidFromAssetId: (id: string | null) => void
   setWeekdayAverageTarget: (amount: number | null) => void
   setWeekendAverageTarget: (amount: number | null) => void
+  setReminderLeadDays: (days: ReminderLeadDays) => void
+  setNotificationsEnabled: (enabled: boolean) => void
+  setEveningNudge: (enabled: boolean) => void
+  /** Replaces every preference with a sanitized copy of `raw` (used when restoring a backup). Throws, changing nothing, if it cannot be saved. */
+  replacePreferences: (raw: unknown) => void
 }
 
 export const defaultPreferences: AppPreferences = {
@@ -167,7 +182,7 @@ export const defaultPreferences: AppPreferences = {
   weekStartsOn: 'sunday',
   layoutDensity: 'comfortable',
   playfulMotion: true,
-  dashboardSections: { summary: true, overview: true, assets: true, categories: true, commitments: true, activity: true },
+  dashboardSections: { summary: true, overview: true, attention: true, assets: true, categories: true, commitments: true, activity: true },
   moneyStyle: 'full',
   backdropStyle: 'plain',
   cheerTone: 'gentle',
@@ -180,6 +195,9 @@ export const defaultPreferences: AppPreferences = {
   defaultPaidFromAssetId: null,
   weekdayAverageTarget: null,
   weekendAverageTarget: null,
+  reminderLeadDays: 3,
+  notificationsEnabled: false,
+  eveningNudge: false,
 }
 
 const preferencesStorageKey = 'kinsen-preferences'
@@ -218,37 +236,44 @@ function readAmount(value: unknown): number | null {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : null
 }
 
+/** Validates an untrusted preference object (storage or a backup file): unknown keys are dropped, bad values fall back to defaults. */
+export function sanitizePreferences(raw: unknown): AppPreferences {
+  if (raw === null || typeof raw !== 'object') return defaultPreferences
+  const value = raw as Record<string, unknown>
+  return {
+    colorMode: isColorMode(value.colorMode) ? value.colorMode : defaultPreferences.colorMode,
+    themeColor: isThemeColor(value.themeColor) ? value.themeColor : defaultPreferences.themeColor,
+    surfaceStyle: optionValue<SurfaceStyle>(value.surfaceStyle, surfaceStyleOptions, defaultPreferences.surfaceStyle),
+    cornerStyle: optionValue<CornerStyle>(value.cornerStyle, cornerStyleOptions, defaultPreferences.cornerStyle),
+    headingStyle: optionValue<HeadingStyle>(value.headingStyle, headingStyleOptions, defaultPreferences.headingStyle),
+    weekStartsOn: value.weekStartsOn === 'monday' ? 'monday' : defaultPreferences.weekStartsOn,
+    layoutDensity: value.layoutDensity === 'compact' ? 'compact' : defaultPreferences.layoutDensity,
+    playfulMotion: typeof value.playfulMotion === 'boolean' ? value.playfulMotion : defaultPreferences.playfulMotion,
+    dashboardSections: readDashboardSections(value.dashboardSections),
+    moneyStyle: moneyStyleOptions.some((option) => option.value === value.moneyStyle) ? value.moneyStyle as MoneyStyle : defaultPreferences.moneyStyle,
+    backdropStyle: backdropStyleOptions.some((option) => option.value === value.backdropStyle) ? value.backdropStyle as BackdropStyle : defaultPreferences.backdropStyle,
+    cheerTone: cheerToneOptions.some((option) => option.value === value.cheerTone) ? value.cheerTone as CheerTone : defaultPreferences.cheerTone,
+    celebrateOnSave: typeof value.celebrateOnSave === 'boolean' ? value.celebrateOnSave : defaultPreferences.celebrateOnSave,
+    sidebarWidth: optionValue<SidebarWidth>(value.sidebarWidth, sidebarWidthOptions, defaultPreferences.sidebarWidth),
+    mobileNavIds: readMobileNavIds(value.mobileNavIds),
+    weeklyPace: typeof value.weeklyPace === 'boolean' ? value.weeklyPace : defaultPreferences.weeklyPace,
+    essentialCategoryIds: Array.isArray(value.essentialCategoryIds) ? value.essentialCategoryIds.filter((id): id is string => typeof id === 'string') : null,
+    noSpendDays: Array.isArray(value.noSpendDays) ? value.noSpendDays.filter((day): day is string => typeof day === 'string').slice(-60) : [],
+    defaultPaidFromAssetId: typeof value.defaultPaidFromAssetId === 'string' && value.defaultPaidFromAssetId ? value.defaultPaidFromAssetId : null,
+    weekdayAverageTarget: readAmount(value.weekdayAverageTarget),
+    weekendAverageTarget: readAmount(value.weekendAverageTarget),
+    reminderLeadDays: reminderLeadDayOptions.find((days) => days === value.reminderLeadDays) ?? defaultPreferences.reminderLeadDays,
+    notificationsEnabled: typeof value.notificationsEnabled === 'boolean' ? value.notificationsEnabled : defaultPreferences.notificationsEnabled,
+    eveningNudge: typeof value.eveningNudge === 'boolean' ? value.eveningNudge : defaultPreferences.eveningNudge,
+  }
+}
+
 function readPreferences(): AppPreferences {
   if (typeof window === 'undefined') return defaultPreferences
   try {
     const stored = window.localStorage.getItem(preferencesStorageKey)
     if (!stored) return defaultPreferences
-    const parsed: unknown = JSON.parse(stored)
-    if (parsed === null || typeof parsed !== 'object') return defaultPreferences
-    const value = parsed as Record<string, unknown>
-    return {
-      colorMode: isColorMode(value.colorMode) ? value.colorMode : defaultPreferences.colorMode,
-      themeColor: isThemeColor(value.themeColor) ? value.themeColor : defaultPreferences.themeColor,
-      surfaceStyle: optionValue<SurfaceStyle>(value.surfaceStyle, surfaceStyleOptions, defaultPreferences.surfaceStyle),
-      cornerStyle: optionValue<CornerStyle>(value.cornerStyle, cornerStyleOptions, defaultPreferences.cornerStyle),
-      headingStyle: optionValue<HeadingStyle>(value.headingStyle, headingStyleOptions, defaultPreferences.headingStyle),
-      weekStartsOn: value.weekStartsOn === 'monday' ? 'monday' : defaultPreferences.weekStartsOn,
-      layoutDensity: value.layoutDensity === 'compact' ? 'compact' : defaultPreferences.layoutDensity,
-      playfulMotion: typeof value.playfulMotion === 'boolean' ? value.playfulMotion : defaultPreferences.playfulMotion,
-      dashboardSections: readDashboardSections(value.dashboardSections),
-      moneyStyle: moneyStyleOptions.some((option) => option.value === value.moneyStyle) ? value.moneyStyle as MoneyStyle : defaultPreferences.moneyStyle,
-      backdropStyle: backdropStyleOptions.some((option) => option.value === value.backdropStyle) ? value.backdropStyle as BackdropStyle : defaultPreferences.backdropStyle,
-      cheerTone: cheerToneOptions.some((option) => option.value === value.cheerTone) ? value.cheerTone as CheerTone : defaultPreferences.cheerTone,
-      celebrateOnSave: typeof value.celebrateOnSave === 'boolean' ? value.celebrateOnSave : defaultPreferences.celebrateOnSave,
-      sidebarWidth: optionValue<SidebarWidth>(value.sidebarWidth, sidebarWidthOptions, defaultPreferences.sidebarWidth),
-      mobileNavIds: readMobileNavIds(value.mobileNavIds),
-      weeklyPace: typeof value.weeklyPace === 'boolean' ? value.weeklyPace : defaultPreferences.weeklyPace,
-      essentialCategoryIds: Array.isArray(value.essentialCategoryIds) ? value.essentialCategoryIds.filter((id): id is string => typeof id === 'string') : null,
-      noSpendDays: Array.isArray(value.noSpendDays) ? value.noSpendDays.filter((day): day is string => typeof day === 'string').slice(-60) : [],
-      defaultPaidFromAssetId: typeof value.defaultPaidFromAssetId === 'string' && value.defaultPaidFromAssetId ? value.defaultPaidFromAssetId : null,
-      weekdayAverageTarget: readAmount(value.weekdayAverageTarget),
-      weekendAverageTarget: readAmount(value.weekendAverageTarget),
-    }
+    return sanitizePreferences(JSON.parse(stored))
   } catch {
     return defaultPreferences
   }
@@ -289,6 +314,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
       defaultPaidFromAssetId: changes.defaultPaidFromAssetId !== undefined ? changes.defaultPaidFromAssetId : current.defaultPaidFromAssetId,
       weekdayAverageTarget: changes.weekdayAverageTarget !== undefined ? changes.weekdayAverageTarget : current.weekdayAverageTarget,
       weekendAverageTarget: changes.weekendAverageTarget !== undefined ? changes.weekendAverageTarget : current.weekendAverageTarget,
+      reminderLeadDays: changes.reminderLeadDays ?? current.reminderLeadDays,
+      notificationsEnabled: changes.notificationsEnabled ?? current.notificationsEnabled,
+      eveningNudge: changes.eveningNudge ?? current.eveningNudge,
     }
     set({ ...changes, persistenceStatus: savePreferences(preferences) ? 'saved' : 'error' })
   }
@@ -315,6 +343,15 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
     setDefaultPaidFromAssetId: (defaultPaidFromAssetId) => update({ defaultPaidFromAssetId }),
     setWeekdayAverageTarget: (amount) => update({ weekdayAverageTarget: readAmount(amount) }),
     setWeekendAverageTarget: (amount) => update({ weekendAverageTarget: readAmount(amount) }),
+    setReminderLeadDays: (reminderLeadDays) => update({ reminderLeadDays: reminderLeadDayOptions.find((days) => days === reminderLeadDays) ?? defaultPreferences.reminderLeadDays }),
+    setNotificationsEnabled: (notificationsEnabled) => update({ notificationsEnabled }),
+    setEveningNudge: (eveningNudge) => update({ eveningNudge }),
+    replacePreferences: (raw) => {
+      const preferences = sanitizePreferences(raw)
+      // Memory and storage must never disagree: when saving fails, nothing changes and the caller hears about it.
+      if (!savePreferences(preferences)) throw new Error('this browser would not save your preferences')
+      set({ ...preferences, persistenceStatus: 'saved' })
+    },
     setSidebarWidth: (sidebarWidth) => update({ sidebarWidth }),
     setMobileNavIds: (mobileNavIds) => update({ mobileNavIds: readMobileNavIds(mobileNavIds) }),
   }

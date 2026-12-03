@@ -351,6 +351,27 @@ describe('protected gold prices API', () => {
     expect((await request(app).get('/api/budget').expect(200)).body).toEqual(before)
   })
 
+  it('keeps the asset revision monotonic across an account reset and still supports a restore GET then PUT', async () => {
+    app = createApiApp(new SqliteBudgetRepository(database), testAuth)
+    const data = { assets: [{ id: 'a1' }], assetEntries: [], valuations: [], liabilities: [], liabilityEntries: [] }
+    await request(app).put('/api/assets').send({ baseRevision: 0, data }).expect(200)
+    await request(app).put('/api/assets').send({ baseRevision: 1, data }).expect(200)
+    const before = (await request(app).get('/api/assets').expect(200)).body.revision
+    expect(before).toBe(2)
+
+    await request(app).delete('/api/account/data').set('x-kinsen-data-generation', '0').expect(200)
+    const after = (await request(app).get('/api/assets').expect(200)).body
+    expect(after.revision).toBeGreaterThan(before)
+    expect(after.data).toBeNull()
+
+    // Restore flow: read the current revision, then overwrite using it as the base.
+    const restored = { ...data, assets: [{ id: 'restored' }] }
+    const saved = await request(app).put('/api/assets').send({ baseRevision: after.revision, data: restored }).expect(200)
+    expect(saved.body.revision).toBeGreaterThan(after.revision)
+    await request(app).put('/api/assets').send({ baseRevision: before, data }).expect(409)
+    expect((await request(app).get('/api/assets').expect(200)).body).toEqual({ revision: saved.body.revision, data: restored })
+  })
+
   it('syncs asset snapshots with optimistic revisions', async () => {
     app = createApiApp(new SqliteBudgetRepository(database), testAuth)
     const data = { assets: [{ id: 'a1' }], assetEntries: [], valuations: [], liabilities: [], liabilityEntries: [] }
