@@ -524,6 +524,7 @@ function canonicalSnapshot(snapshot: BudgetSnapshot): unknown[] {
       snapshot.period.startDate,
       snapshot.period.endDate,
       Boolean(snapshot.period.isSample),
+      snapshot.period.reserveLog ?? [],
     ],
     [...snapshot.categories].sort((a, b) => a.id.localeCompare(b.id)).map((item) => [
       item.id, item.name, item.mode, item.bucket, item.allocation, item.color, item.icon ?? null, item.defaultCadence ?? null,

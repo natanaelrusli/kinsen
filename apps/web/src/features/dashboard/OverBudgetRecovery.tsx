@@ -10,7 +10,7 @@ import { CategoryIcon } from '../../shared/components/CategoryIcon'
 import { useBudgetStore } from '../../shared/state/budget-store'
 
 function sourceName(move: RecoveryMove, overview: BudgetOverview): string {
-  if (move.from === 'RESERVE') return 'Protected reserve'
+  if (move.from === 'RESERVE') return 'Cold money'
   return overview.snapshot.categories.find((category) => category.id === move.from)?.name ?? 'Another category'
 }
 
@@ -46,8 +46,8 @@ export function OverBudgetRecovery({ overview }: { overview: BudgetOverview }) {
     <section className="recovery-card" aria-labelledby="recovery-title">
       <Stack className="recovery-head" direction="vertical" gap={1}>
         <p className="eyebrow">FIX OVER BUDGET</p>
-        <h2 id="recovery-title">{plan.needs.length > 0 ? `${formatIdr(plan.needs.reduce((sum, need) => sum + need.over, 0))} over in ${plan.needs.length} ${plan.needs.length === 1 ? 'category' : 'categories'}` : 'Spending has reached your reserve'}</h2>
-        <p>{plan.needs.length > 0 ? 'Move room from categories you are not using. Your total budget stays the same.' : `Spending is ${formatIdr(plan.reserveBreach)} past the money outside your protected reserve.`}</p>
+        <h2 id="recovery-title">{plan.needs.length > 0 ? `${formatIdr(plan.needs.reduce((sum, need) => sum + need.over, 0))} over in ${plan.needs.length} ${plan.needs.length === 1 ? 'category' : 'categories'}` : 'Spending has reached your Cold money'}</h2>
+        <p>{plan.needs.length > 0 ? 'Move room from categories you are not using. Your total budget stays the same.' : `Spending is ${formatIdr(plan.reserveBreach)} past the money outside your Cold money.`}</p>
       </Stack>
       {plan.needs.length > 0 && <ul className="recovery-list">
         {plan.needs.map((need) => {
@@ -66,8 +66,8 @@ export function OverBudgetRecovery({ overview }: { overview: BudgetOverview }) {
         </li>
         })}
       </ul>}
-      {canUseReserve && <Switch label="Use protected reserve for the rest" description={`Up to ${formatIdr(plan.reserveAvailable)} available. Lowers your reserve.`} value={useReserve} onChange={setUseReserve} />}
-      {plan.reserveBreach > 0 && plan.needs.length > 0 && <p className="recovery-note"><Icon name="warning" size={14} />Total spending is also {formatIdr(plan.reserveBreach)} into your reserve. <Link color="inherit" href="/budget">Raise your budget</Link> to restore it.</p>}
+      {canUseReserve && <Switch label="Use Cold money for the rest" description={`Up to ${formatIdr(plan.reserveAvailable)} available. Lowers your Cold money.`} value={useReserve} onChange={setUseReserve} />}
+      {plan.reserveBreach > 0 && plan.needs.length > 0 && <p className="recovery-note"><Icon name="warning" size={14} />Total spending is also {formatIdr(plan.reserveBreach)} into your Cold money. <Link color="inherit" href="/budget">Raise your budget</Link> to restore it.</p>}
       {error && <p className="form-error" role="alert">{error}</p>}
       <Stack className="recovery-actions" direction="horizontal" align="center" gap={2}>
         {plan.moves.length > 0 && <Button label={applying === 'all' ? 'Applying…' : plan.needs.length > 1 ? (plan.uncovered > 0 ? 'Apply all (partial)' : 'Apply all') : plan.uncovered > 0 ? 'Apply partial fix' : 'Apply fix'} variant="primary" className="button button-primary" type="button" isDisabled={saving} onClick={() => void apply(plan.moves, 'all')} />}

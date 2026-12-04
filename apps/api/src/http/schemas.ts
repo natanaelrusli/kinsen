@@ -12,6 +12,14 @@ const dateOnly = z.string().refine((value) => {
   }
 }, 'Expected a valid YYYY-MM-DD calendar date')
 
+export const reserveLogEntrySchema = z.object({
+  id,
+  date: dateOnly,
+  change: z.number().int().safe().refine((value) => value !== 0),
+  reserveAfter: amount,
+  reason: z.literal('AUTO_LEFTOVER'),
+}).strict()
+
 export const periodSchema = z.object({
   id,
   totalAmount: amount,
@@ -21,6 +29,7 @@ export const periodSchema = z.object({
   startDate: dateOnly,
   endDate: dateOnly,
   isSample: z.boolean().optional(),
+  reserveLog: z.array(reserveLogEntrySchema).max(100).optional(),
 }).strict()
 
 export const categorySchema = z.object({

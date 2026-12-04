@@ -28,6 +28,11 @@ export function validateSnapshot(snapshot: BudgetSnapshot): void {
   if (p.endDate < p.startDate) throw new Error('Budget end date precedes start date')
   validateMoney(p.totalAmount, 'Budget total'); validateMoney(p.reserveAmount, 'Reserve'); validateMoney(p.flexibleAllocation, 'Flexible allocation'); validateMoney(p.plannedAllocation, 'Planned allocation')
   if (p.totalAmount !== p.reserveAmount + p.flexibleAllocation + p.plannedAllocation) throw new Error('Budget allocations must equal total')
+  for (const entry of p.reserveLog ?? []) {
+    parseDateOnly(entry.date)
+    if (!Number.isSafeInteger(entry.change) || entry.change === 0) throw new Error('Cold money log change must be a non-zero whole number')
+    validateMoney(entry.reserveAfter, 'Cold money log balance')
+  }
   const sums = { FLEXIBLE: 0, PLANNED: 0 }
   for (const c of snapshot.categories) {
     validateMoney(c.allocation, 'Category allocation')

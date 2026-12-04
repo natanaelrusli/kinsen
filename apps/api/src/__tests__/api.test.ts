@@ -98,6 +98,18 @@ describe('budget API', () => {
     repository.saveBudget(snapshot.period!, snapshot.categories.map((category) => category.id === 'food' ? { ...category, icon: 'food' } : category))
     expect(repository.getSnapshot().categories.find((category) => category.id === 'food')?.icon).toBe('food')
   })
+  it('stores the Cold money log and adds its column to an existing version-seven database', () => {
+    const snapshot = createSampleSnapshot('2024-01-02')
+    const repository = new SqliteBudgetRepository(database)
+    repository.importIfEmpty(snapshot)
+    database.exec('ALTER TABLE budget_period DROP COLUMN reserve_log')
+    database.prepare('DELETE FROM schema_migrations WHERE version >= 8').run()
+    migrateDatabase(database)
+    expect(repository.getSnapshot().period?.reserveLog).toBeUndefined()
+    const reserveLog = [{ id: 'cold_1', date: '2024-01-03', change: 500000, reserveAfter: snapshot.period!.reserveAmount, reason: 'AUTO_LEFTOVER' as const }]
+    repository.saveBudget({ ...snapshot.period!, reserveLog }, snapshot.categories)
+    expect(repository.getSnapshot().period?.reserveLog).toEqual(reserveLog)
+  })
   it('adds the account data generation to an existing version-two database', () => {
     const snapshot = createSampleSnapshot('2024-01-02')
     const repository = new SqliteBudgetRepository(database)

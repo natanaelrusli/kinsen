@@ -89,6 +89,17 @@ export function AccountSettingsPage() {
 
       <Stack as="div" className="account-settings-list">
         <AiAgentConnectionPanel />
+        <section className="account-setting-card" aria-labelledby="about-build-title">
+          <Stack as="div" style={{ display: 'block' }} gap={0}>
+            <p className="eyebrow">ABOUT THIS BUILD</p>
+            <h2 id="about-build-title">Kinsen {__APP_VERSION__}</h2>
+            <p>
+              Commit <code data-testid="build-commit">{__APP_COMMIT__}</code>
+              {__APP_COMMITS_AHEAD__ > 0 ? ` · ${__APP_COMMITS_AHEAD__} ${__APP_COMMITS_AHEAD__ === 1 ? 'commit' : 'commits'} after ${__APP_VERSION__}` : ''}
+              {__APP_DIRTY__ ? ' · with uncommitted changes' : ''}
+            </p>
+          </Stack>
+        </section>
         <section className="account-setting-card" aria-labelledby="reset-account-title">
           <Stack as="div" style={{ display: 'block' }} gap={0}>
             <p className="eyebrow">YOUR DATA</p>

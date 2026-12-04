@@ -15,7 +15,7 @@ export function SafeToSpendExplainer({ overview }: { overview: BudgetOverview })
     ['Total budget', formatIdr(period.totalAmount), ''],
     ['Already spent', `− ${formatIdr(actualSpent)}`, ''],
     ['Unpaid commitments', `− ${formatIdr(outstandingCommitments)}`, 'Bills and subscriptions still to pay'],
-    ['Protected reserve', `− ${formatIdr(protectedReserve)}`, ''],
+    ['Cold money', `− ${formatIdr(protectedReserve)}`, ''],
   ]
   return (
     <ExplainerDialog triggerLabel="How is this calculated?" title="How is this calculated?" description="Safe to spend today, using your own numbers." triggerClassName="safe-explainer">

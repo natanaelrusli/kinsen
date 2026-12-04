@@ -89,7 +89,7 @@ type CheerTone = (typeof cheerToneOptions)[number]['value']
 export type SidebarWidth = (typeof sidebarWidthOptions)[number]['value']
 
 export const dashboardSectionOptions = [
-  { value: 'summary', label: 'Budget summary', description: 'Actual spending, outstanding commitments, and protected reserve.' },
+  { value: 'summary', label: 'Budget summary', description: 'Actual spending, outstanding commitments, and Cold money.' },
   { value: 'overview', label: 'Spending overview', description: 'Expenses, subscriptions, and commitments at a glance.' },
   { value: 'assets', label: 'Your assets', description: 'Your financial position, separate from daily spending.' },
   { value: 'attention', label: 'Needs attention', description: 'Bills, renewals and PLN token reminders.' },

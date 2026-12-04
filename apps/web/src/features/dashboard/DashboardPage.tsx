@@ -47,7 +47,7 @@ function AverageMetric({ label, average, target }: { label: string; average: Day
 }
 
 const healthCopy = {
-  ON_TRACK: { label: 'On track', detail: 'Your reserve and current plans fit inside this period.', icon: 'check' as const },
+  ON_TRACK: { label: 'On track', detail: 'Your Cold money and current plans fit inside this period.', icon: 'check' as const },
   AT_RISK: { label: 'Needs attention', detail: 'Spending and unpaid commitments are using protected room.', icon: 'warning' as const },
   OVER_BUDGET: { label: 'Over budget', detail: 'Actual or category spending has moved beyond its allocation.', icon: 'warning' as const },
   ENDED: { label: 'Period ended', detail: 'This budget period has passed. Start a new period to plan ahead.', icon: 'clock' as const },
@@ -101,7 +101,7 @@ export function DashboardPage() {
         <section className="safe-card" aria-labelledby="safe-title">
           <div className="safe-card-top"><span className="safe-kicker"><span className="safe-indicator" />Safe to spend today</span><Link color="inherit" href="/budget" aria-label="Review budget period"><Icon name="external" size={17} /></Link></div>
           <h2 id="safe-title">{formatIdr(overview.safeToSpendToday)}</h2>
-          <p>Without touching your reserve or money already promised{subscriptionReserved > 0 ? <>, including <strong>{formatIdr(subscriptionReserved)}</strong> of unpaid subscriptions</> : null}.</p>
+          <p>Without touching your Cold money or money already promised{subscriptionReserved > 0 ? <>, including <strong>{formatIdr(subscriptionReserved)}</strong> of unpaid subscriptions</> : null}.</p>
           <SafeToSpendExplainer overview={overview} />
           <div className="safe-card-bottom"><span><Icon name="calendar" size={15} />{overview.remainingDays} {overview.remainingDays === 1 ? 'day' : 'days'} left in this period</span><span>{period ? `${formatDate(period.startDate, { day: 'numeric', month: 'short' })} – ${formatDate(period.endDate, { day: 'numeric', month: 'short' })}` : 'Set a budget period'}</span></div>
         </section>
@@ -118,7 +118,7 @@ export function DashboardPage() {
       {dashboardSections.summary && <section className="stat-grid three-stats dashboard-stats" aria-label="Budget summary">
         <article className="stat-card"><span className="stat-label">Actual spending</span><strong>{formatIdr(overview.actualSpent)}</strong><span className="stat-detail">{period ? `of ${formatIdr(period.totalAmount)} total` : 'This period'}</span><ProgressBar className="app-progress-bar" value={period ? overview.actualSpent / period.totalAmount * 100 : 0} label="Actual spending as a portion of total budget" style={{'--color-accent': 'var(--green)'} as CSSProperties} isLabelHidden /></article>
         <article className="stat-card"><span className="stat-label">Outstanding commitments</span><strong>{formatIdr(overview.outstandingCommitments)}</strong><span className="stat-detail">Only unpaid amounts are reserved</span><Link color="inherit" className="stat-link" href="/commitments">See what’s coming <Icon name="arrow" size={14} /></Link></article>
-        <article className="stat-card"><span className="stat-label">Protected reserve</span><strong>{formatIdr(overview.protectedReserve)}</strong><span className="stat-detail">Kept out of today’s spending number</span><span className="reserve-status"><Icon name="check" size={14} />Protected</span></article>
+        <article className="stat-card"><span className="stat-label">Cold money</span><strong>{formatIdr(overview.protectedReserve)}</strong><span className="stat-detail">Kept out of today’s spending number</span><span className="reserve-status"><Icon name="check" size={14} />Protected</span></article>
       </section>}
       {dashboardSections.overview && subscriptionSummary && <section className="section-block dashboard-assets-summary" aria-labelledby="dashboard-overview-title">
         <div className="section-heading"><div><p className="eyebrow">AT A GLANCE</p><h2 id="dashboard-overview-title">Spending overview</h2></div><Link className="text-link" color="inherit" href="/subscriptions">Subscriptions <Icon name="arrow" size={15} /></Link></div>

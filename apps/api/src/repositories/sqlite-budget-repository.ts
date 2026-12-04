@@ -1,4 +1,4 @@
-import type { BudgetPeriod, BudgetSnapshot, Category, PlannedExpense, Transaction } from '@kinsen/budget-domain'
+import type { BudgetPeriod, BudgetSnapshot, Category, PlannedExpense, ReserveLogEntry, Transaction } from '@kinsen/budget-domain'
 import { validateSnapshot } from '@kinsen/budget-domain'
 import type { DatabaseSync } from 'node:sqlite'
 
@@ -20,6 +20,7 @@ type PeriodRow = {
   id: string
   total_amount: number
   reserve_amount: number
+  reserve_log: string | null
   flexible_allocation: number
   planned_allocation: number
   start_date: string
@@ -109,6 +110,7 @@ export class SqliteBudgetRepository {
       startDate: periodRow.start_date,
       endDate: periodRow.end_date,
       ...(periodRow.is_sample ? { isSample: true } : {}),
+      ...(periodRow.reserve_log ? { reserveLog: JSON.parse(periodRow.reserve_log) as ReserveLogEntry[] } : {}),
     } : null
 
     return { period, categories, plannedExpenses, transactions }
@@ -291,12 +293,12 @@ export class SqliteBudgetRepository {
 
   private insertPeriod(period: BudgetPeriod): void {
     this.database.prepare(`
-      INSERT INTO budget_period (singleton, id, total_amount, reserve_amount, flexible_allocation, planned_allocation, start_date, end_date, is_sample)
-      VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO budget_period (singleton, id, total_amount, reserve_amount, flexible_allocation, planned_allocation, start_date, end_date, is_sample, reserve_log)
+      VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(singleton) DO UPDATE SET id=excluded.id, total_amount=excluded.total_amount, reserve_amount=excluded.reserve_amount,
         flexible_allocation=excluded.flexible_allocation, planned_allocation=excluded.planned_allocation,
-        start_date=excluded.start_date, end_date=excluded.end_date, is_sample=excluded.is_sample
-    `).run(period.id, period.totalAmount, period.reserveAmount, period.flexibleAllocation, period.plannedAllocation, period.startDate, period.endDate, period.isSample ? 1 : 0)
+        start_date=excluded.start_date, end_date=excluded.end_date, is_sample=excluded.is_sample, reserve_log=excluded.reserve_log
+    `).run(period.id, period.totalAmount, period.reserveAmount, period.flexibleAllocation, period.plannedAllocation, period.startDate, period.endDate, period.isSample ? 1 : 0, period.reserveLog?.length ? JSON.stringify(period.reserveLog) : null)
   }
 
   private inTransaction<T>(operation: () => T): T {
@@ -335,6 +337,7 @@ function canonicalSnapshot(snapshot: BudgetSnapshot): unknown[] {
       snapshot.period.startDate,
       snapshot.period.endDate,
       Boolean(snapshot.period.isSample),
+      snapshot.period.reserveLog ?? [],
     ],
     [...snapshot.categories].sort((a, b) => a.id.localeCompare(b.id)).map((item) => [
       item.id, item.name, item.mode, item.bucket, item.allocation, item.color, item.icon ?? null, item.defaultCadence ?? null,
