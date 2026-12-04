@@ -82,7 +82,7 @@ export function buildReport(overview: BudgetOverview, window: DateWindow): Repor
     summary.push(
       ['Budget period', `${period.startDate} to ${period.endDate}`],
       ['Total budget', pdfIdr(period.totalAmount)],
-      ['Protected reserve', pdfIdr(period.reserveAmount)],
+      ['Cold money', pdfIdr(period.reserveAmount)],
       ['Spent this period', pdfIdr(overview.actualSpent)],
       ['Outstanding commitments', pdfIdr(overview.outstandingCommitments)],
       ['Safe to spend today', pdfIdr(overview.safeToSpendToday)],

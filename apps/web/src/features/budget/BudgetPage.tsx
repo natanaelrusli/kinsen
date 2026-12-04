@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { z } from 'zod'
-import { createSampleSnapshot, type BudgetPeriod, type Category, type DateOnly } from '@kinsen/budget-domain'
+import { createSampleSnapshot, type BudgetPeriod, type Category, type DateOnly, type ReserveLogEntry } from '@kinsen/budget-domain'
 import { parseDateOnly } from '@kinsen/budget-domain/date-only'
 import { formatDate, localToday } from '../../shared/format/date'
 import { formatIdr } from '../../shared/format/money'
@@ -15,6 +15,7 @@ import { LoadErrorState, PageHeader } from '../../shared/components/Primitives'
 import { PageSkeleton } from '../../shared/components/PageSkeleton'
 import { Grid } from '@astryxdesign/core/Grid'
 import { Stack } from '@astryxdesign/core/Stack'
+import { Switch } from '@astryxdesign/core/Switch'
 import { CategoryIcon, CategoryIconField } from '../../shared/components/CategoryIcon'
 import { useBudgetStore } from '../../shared/state/budget-store'
 import { ConfirmationDialog } from '../../shared/components/ConfirmationDialog'
@@ -48,6 +49,7 @@ function assignedTotal(categories: Array<{ allocation: number }>): number {
 const budgetSchema = z.object({
   totalAmount: positiveAmountSchema,
   reserveAmount: nonNegativeAmountSchema,
+  autoColdMoney: z.boolean(),
   startDate: dateSchema,
   endDate: dateSchema,
   categories: z.array(categorySchema).min(1, 'Add at least one category.'),
@@ -58,11 +60,23 @@ const budgetSchema = z.object({
     if (category.mode === 'SCHEDULED' && category.bucket !== 'PLANNED') context.addIssue({ code: 'custom', path: ['categories', index, 'bucket'], message: 'Scheduled categories belong in the planned bucket.' })
     if (category.mode !== 'SCHEDULED' && category.defaultCadence) context.addIssue({ code: 'custom', path: ['categories', index, 'defaultCadence'], message: 'Only scheduled categories can have a repeat default.' })
   })
-  const left = value.totalAmount - value.reserveAmount - assignedTotal(value.categories)
-  if (left !== 0) context.addIssue({ code: 'custom', path: ['totalAmount'], message: left > 0 ? `${formatIdr(left)} is still unassigned. Give it to a category or lower the total.` : `Categories are ${formatIdr(-left)} over the total. Lower a category or raise the total.` })
+  const left = value.totalAmount - (value.autoColdMoney ? 0 : value.reserveAmount) - assignedTotal(value.categories)
+  if (value.autoColdMoney ? left < 0 : left !== 0) context.addIssue({ code: 'custom', path: ['totalAmount'], message: left > 0 ? `${formatIdr(left)} is still unassigned. Give it to a category or lower the total.` : `Categories are ${formatIdr(-left)} over the total. Lower a category or raise the total.` })
 })
 
 type BudgetFormValues = z.infer<typeof budgetSchema>
+
+const COLD_MONEY_PREF_KEY = 'kinsen.coldMoneyAuto'
+const MAX_RESERVE_LOG = 50
+
+/** Whether leftover budget goes to Cold money by itself. On unless the person turned it off on this device. */
+function readColdMoneyPreference(): boolean {
+  try { return window.localStorage.getItem(COLD_MONEY_PREF_KEY) !== 'off' } catch { return true }
+}
+
+function writeColdMoneyPreference(on: boolean): void {
+  try { window.localStorage.setItem(COLD_MONEY_PREF_KEY, on ? 'on' : 'off') } catch { /* preference is a convenience only */ }
+}
 
 const palette = ['#E9A23B', '#5D8AA8', '#9B7EBD', '#6C9A8B', '#D17B88', '#D6A756', '#547C66']
 
@@ -75,6 +89,7 @@ function initialValues(period: BudgetPeriod, categories: Category[]): BudgetForm
   return {
     totalAmount: period.totalAmount,
     reserveAmount: period.reserveAmount,
+    autoColdMoney: readColdMoneyPreference(),
     startDate: period.startDate,
     endDate: period.endDate,
     categories: categories.map((category) => ({ ...category, icon: category.icon ?? '', defaultCadence: category.defaultCadence ?? '' })),
@@ -129,8 +144,10 @@ export function BudgetPage() {
   ]), [snapshot])
 
   const total = Number(values.totalAmount) || 0
-  const reserve = Number(values.reserveAmount) || 0
   const assigned = assignedTotal(values.categories ?? [])
+  const autoColdMoney = values.autoColdMoney !== false
+  // With the switch on, Cold money is simply whatever the categories leave over.
+  const reserve = autoColdMoney ? Math.max(0, total - assigned) : Number(values.reserveAmount) || 0
   const left = total - reserve - assigned
   const assignedShare = total > 0 ? Math.min(100, (assigned + reserve) / total * 100) : 0
   const reserveShare = total > 0 ? Math.min(100, reserve / total * 100) : 0
@@ -168,15 +185,25 @@ export function BudgetPage() {
   const onSubmit = handleSubmit(async (form) => {
     setSubmitError(null)
     const categories = form.categories.map(categoryFromForm)
+    const assignedAmount = categories.reduce((sum, category) => sum + category.allocation, 0)
+    const reserveAmount = form.autoColdMoney ? form.totalAmount - assignedAmount : form.reserveAmount
+    const previous = snapshot?.period
+    const change = form.autoColdMoney && previous && !previous.isSample ? reserveAmount - previous.reserveAmount : 0
+    const reserveLog: ReserveLogEntry[] = [
+      ...(previous?.reserveLog ?? []),
+      ...(change !== 0 ? [{ id: newId('cold'), date: localToday() as DateOnly, change, reserveAfter: reserveAmount, reason: 'AUTO_LEFTOVER' as const }] : []),
+    ].slice(-MAX_RESERVE_LOG)
+    writeColdMoneyPreference(form.autoColdMoney)
     const nextPeriod: BudgetPeriod = {
       id: snapshot?.period?.id ?? newId('budget'),
       totalAmount: form.totalAmount,
-      reserveAmount: form.reserveAmount,
+      reserveAmount,
       flexibleAllocation: categories.filter((category) => category.bucket === 'FLEXIBLE').reduce((sum, category) => sum + category.allocation, 0),
       plannedAllocation: categories.filter((category) => category.bucket === 'PLANNED').reduce((sum, category) => sum + category.allocation, 0),
       startDate: form.startDate as DateOnly,
       endDate: form.endDate as DateOnly,
       isSample: false,
+      ...(reserveLog.length ? { reserveLog } : {}),
     }
     try {
       await runMutation((useCases) => useCases.saveBudget(nextPeriod, categories))
@@ -199,6 +226,7 @@ export function BudgetPage() {
     typeof errors.categories?.message === 'string' ? errors.categories.message : undefined,
   ].filter((message): message is string => typeof message === 'string')
   const balanceMessage = errors.totalAmount?.message
+  const reserveLog = snapshot.period?.reserveLog ?? []
   return (
     <Stack as="section" className="budget-page" gap={0}>
       <PageHeader eyebrow="YOUR PLAN" title="Budget settings" description={snapshot?.period?.isSample ? 'A starter plan is ready. Shape it around the money you actually have.' : `Set the limits that keep this period safe. Current period: ${dateRange}.`} />
@@ -218,10 +246,18 @@ export function BudgetPage() {
           </Stack>
           <Grid className="budget-form-grid" columns={{ minWidth: 220, max: 2 }} gap={3}>
             <CurrencyAmountField control={control} name="totalAmount" label="Total budget" prefix="Rp" className="field" />
-            <CurrencyAmountField control={control} name="reserveAmount" label="Protected reserve" prefix="Rp" description="Kept aside — never counted as spendable." className="field" />
+            {!autoColdMoney && <CurrencyAmountField control={control} name="reserveAmount" label="Cold money" prefix="Rp" description="Kept aside — never counted as spendable." className="field" />}
             <AstryxDateField control={control} name="startDate" label="Start date" className="field" />
             <AstryxDateField control={control} name="endDate" label="End date" className="field" />
           </Grid>
+          <Switch
+            label="Send leftover to Cold money"
+            description={autoColdMoney ? 'Money you don’t give to a category stays here as Cold money, kept out of your safe-to-spend number. Each change is logged below.' : 'Off: you set Cold money yourself, and every rupiah must be assigned before you can save.'}
+            labelPosition="start"
+            labelSpacing="spread"
+            value={autoColdMoney}
+            onChange={(on) => setValue('autoColdMoney', on, { shouldDirty: true, shouldValidate: true })}
+          />
         </section>
 
         <section className="form-section" aria-labelledby="budget-categories-title">
@@ -229,20 +265,20 @@ export function BudgetPage() {
             <Stack direction="vertical" gap={1}>
               <p className="eyebrow">2 · WHERE IT GOES</p>
               <h2 id="budget-categories-title">Give each category an amount</h2>
-              <p>Everything left after your reserve should be assigned.</p>
+              <p>{autoColdMoney ? 'Whatever you leave unassigned becomes Cold money.' : 'Everything left after your Cold money should be assigned.'}</p>
             </Stack>
             <Button label="Add category" variant="secondary" type="button" icon={<Icon name="plus" size={17} />} onClick={() => addCategory(false)} />
           </Stack>
 
           <Stack className={`allocation-meter${balanced ? ' is-balanced' : left < 0 ? ' is-over' : ''}`} direction="vertical" gap={2} role="status" aria-live="polite">
             <Stack direction="horizontal" align="center" justify="between" gap={3}>
-              <strong>{balanced ? 'Every rupiah has a place' : left > 0 ? `${formatIdr(left)} left to assign` : left < 0 ? `${formatIdr(-left)} over your total` : 'Enter your total budget'}</strong>
+              <strong>{autoColdMoney && balanced && reserve > 0 ? `${formatIdr(reserve)} will stay as Cold money` : balanced ? 'Every rupiah has a place' : left > 0 ? `${formatIdr(left)} left to assign` : left < 0 ? `${formatIdr(-left)} over your total` : 'Enter your total budget'}</strong>
               <span>{formatIdr(assigned)} of {formatIdr(Math.max(0, total - reserve))} assigned</span>
             </Stack>
             <span className="allocation-track" aria-hidden="true"><span className="allocation-track-reserve" style={{ width: `${reserveShare}%` }} /><span className="allocation-track-assigned" style={{ width: `${Math.max(0, assignedShare - reserveShare)}%` }} /></span>
             <Grid className="allocation-stats" columns={{ minWidth: 120, max: 4 }} gap={2}>
               <span className="allocation-stat"><span>Total</span><strong>{formatIdr(total)}</strong></span>
-              <span className="allocation-stat"><span>Reserve</span><strong>{formatIdr(reserve)}</strong></span>
+              <span className="allocation-stat"><span>Cold money</span><strong>{formatIdr(reserve)}</strong></span>
               <span className="allocation-stat"><span>Assigned</span><strong>{formatIdr(assigned)}</strong></span>
               <span className="allocation-stat"><span>{left < 0 ? 'Over' : 'Left'}</span><strong>{formatIdr(Math.abs(left))}</strong></span>
             </Grid>
@@ -283,6 +319,25 @@ export function BudgetPage() {
           <Button label={saving ? 'Saving…' : 'Save budget'} variant="primary" className="button button-primary" type="submit" isDisabled={saving} />
         </Stack>
       </form>
+      {reserveLog.length > 0 && (
+        <section className="form-section cold-money-log" aria-labelledby="cold-money-log-title">
+          <Stack direction="vertical" gap={1}>
+            <p className="eyebrow">COLD MONEY LOG</p>
+            <h2 id="cold-money-log-title">Why your Cold money changed</h2>
+            <p>Saving with “Send leftover to Cold money” on moves whatever you didn’t assign into Cold money. Assigning more later takes it back out.</p>
+          </Stack>
+          <Stack as="ul" className="cold-money-log-list" direction="vertical" gap={2}>
+            {[...reserveLog].reverse().map((entry) => (
+              <li className="cold-money-log-item" key={entry.id}>
+                <span className="cold-money-log-date">{formatDate(entry.date, { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                <span className="cold-money-log-text">{entry.change > 0 ? 'Leftover moved to Cold money' : 'Assigned more, so Cold money gave it back'}</span>
+                <strong className="cold-money-log-amount">{entry.change > 0 ? '+' : '−'}{formatIdr(Math.abs(entry.change))}</strong>
+                <span className="cold-money-log-balance">Now {formatIdr(entry.reserveAfter)}</span>
+              </li>
+            ))}
+          </Stack>
+        </section>
+      )}
       <ConfirmationDialog
         open={categoryToRemove !== null}
         title={categoryToRemove ? `Remove “${categoryToRemove.name}”?` : 'Remove category?'}

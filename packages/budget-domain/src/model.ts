@@ -9,6 +9,16 @@ export type CategoryMode = 'DAILY' | 'PERIOD' | 'SCHEDULED'
 export type RecurrenceCadence = 'WEEKLY' | 'MONTHLY' | 'QUARTERLY' | 'YEARLY'
 export type BudgetHealth = 'ON_TRACK' | 'AT_RISK' | 'OVER_BUDGET' | 'ENDED' | 'NOT_STARTED'
 
+/** One change to the Cold money (reserve) made by the budget form when it sent leftover money there. */
+export interface ReserveLogEntry {
+  id: string
+  date: DateOnly
+  /** Signed: positive when leftover moved into Cold money, negative when assigning more took some back. */
+  change: number
+  reserveAfter: number
+  reason: 'AUTO_LEFTOVER'
+}
+
 export interface BudgetPeriod {
   id: BudgetId
   totalAmount: number
@@ -18,6 +28,8 @@ export interface BudgetPeriod {
   startDate: DateOnly
   endDate: DateOnly
   isSample?: boolean
+  /** Newest last. Only written when leftover is sent to Cold money automatically. */
+  reserveLog?: ReserveLogEntry[]
 }
 
 export interface Category {

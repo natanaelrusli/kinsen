@@ -38,4 +38,17 @@ describe('AccountSettingsPage', () => {
     expect(screen.getByRole('dialog', { name: 'Reset all account data?' })).toBeInTheDocument()
     expect(screen.getByText(/assets, liabilities, and PLN Token Tracker readings on the server and this device/)).toBeInTheDocument()
   })
+
+  it('shows the release version with the commit SHA of the build', () => {
+    vi.stubGlobal('__APP_VERSION__', 'v1.16.0')
+    vi.stubGlobal('__APP_COMMIT__', 'a374194')
+    vi.stubGlobal('__APP_COMMITS_AHEAD__', 3)
+    vi.stubGlobal('__APP_DIRTY__', false)
+    render(<MemoryRouter><AccountSettingsPage /></MemoryRouter>)
+
+    expect(screen.getByRole('heading', { name: 'Kinsen v1.16.0' })).toBeInTheDocument()
+    expect(screen.getByTestId('build-commit')).toHaveTextContent('a374194')
+    expect(screen.getByText(/3 commits after v1\.16\.0/)).toBeInTheDocument()
+    vi.unstubAllGlobals()
+  })
 })

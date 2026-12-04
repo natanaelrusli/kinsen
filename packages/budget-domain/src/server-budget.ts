@@ -29,6 +29,7 @@ const periodFields: Record<string, Field> = {
   id: { check: idCheck }, totalAmount: { check: amountCheck }, reserveAmount: { check: amountCheck }, flexibleAllocation: { check: amountCheck },
   plannedAllocation: { check: amountCheck }, startDate: { check: dateCheck }, endDate: { check: dateCheck },
   isSample: { check: (v) => typeof v === 'boolean' ? null : 'must be true or false', optional: true },
+  reserveLog: { check: (v) => Array.isArray(v) && v.length <= 100 ? null : 'must be a list of at most 100 entries', optional: true },
 }
 const categoryFields: Record<string, Field> = {
   id: { check: idCheck }, name: { check: textCheck(40) }, mode: { check: enumCheck('DAILY', 'PERIOD', 'SCHEDULED') },
