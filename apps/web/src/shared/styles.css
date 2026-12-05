@@ -895,16 +895,26 @@ a:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
   .topbar-page-title { display: none; }
   .app-command-search-desktop { display: none; }
   .app-command-search-mobile { display: flex; }
-  .mobile-navigation { display: flex; min-width: 0; border-top: var(--border-width) solid var(--color-border); background: var(--color-background-surface); color: var(--color-text-primary); }
-  .mobile-navigation-bar { align-items: stretch; padding: var(--spacing-2) max(var(--spacing-3), env(safe-area-inset-right)) max(var(--spacing-2), env(safe-area-inset-bottom)) max(var(--spacing-3), env(safe-area-inset-left)); }
-  .mobile-navigation-item { display: flex; flex: 1; min-width: 0; min-height: var(--spacing-12); height: auto; flex-direction: column; align-items: center; justify-content: center; gap: var(--spacing-1); padding: var(--spacing-1); border-radius: var(--radius-element); color: var(--color-text-secondary); font-size: var(--font-size-sm); line-height: var(--text-supporting-leading); text-align: center; text-decoration: none; }
-  .mobile-navigation-add { flex: 0 0 auto; align-self: center; width: var(--spacing-14, 3.5rem); height: var(--spacing-14, 3.5rem); margin: calc(-1 * var(--spacing-5)) var(--spacing-2) 0; border-radius: var(--radius-full); box-shadow: var(--shadow); }
+  /* Liquid glass: a floating, translucent pill. Content scrolls underneath and shows through the blur. */
+  .mobile-navigation { --glass-tint: color-mix(in srgb, var(--color-background-surface) 92%, transparent);
+    position: fixed; z-index: 20; inset-inline: max(var(--spacing-3), env(safe-area-inset-left)) max(var(--spacing-3), env(safe-area-inset-right)); bottom: max(var(--spacing-3), env(safe-area-inset-bottom));
+    display: flex; min-width: 0; border: var(--border-width) solid color-mix(in srgb, var(--color-text-primary) 14%, transparent); border-radius: calc(var(--radius-container) * 2);
+    background: var(--glass-tint); color: var(--color-text-primary);
+    box-shadow: inset 0 var(--border-width) 0 color-mix(in srgb, var(--color-text-primary) 18%, transparent), var(--shadow); }
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    .mobile-navigation { --glass-tint: color-mix(in srgb, var(--color-background-surface) 68%, transparent); -webkit-backdrop-filter: blur(var(--spacing-6)) saturate(180%); backdrop-filter: blur(var(--spacing-6)) saturate(180%); }
+  }
+  /* The bar floats over the page, so the scrolling content needs room to clear it. */
+  .app-frame .page-content { padding-block-end: calc(var(--spacing-12) * 2 + var(--spacing-6) + env(safe-area-inset-bottom)); }
+  .mobile-navigation-bar { align-items: stretch; padding: var(--spacing-1-5) var(--spacing-2); }
+  .mobile-navigation-item { display: flex; flex: 1; min-width: 0; min-height: var(--spacing-12); height: auto; flex-direction: column; align-items: center; justify-content: center; gap: var(--spacing-1); padding: var(--spacing-1); border-radius: calc(var(--radius-container) * 1.5); color: var(--color-text-secondary); font-size: var(--font-size-sm); line-height: var(--text-supporting-leading); text-align: center; text-decoration: none; transition: background-color .2s ease, color .2s ease; }
+  .mobile-navigation-add { flex: 0 0 auto; align-self: center; width: var(--spacing-12); height: var(--spacing-12); margin: 0 var(--spacing-1); border-radius: var(--radius-full); box-shadow: var(--shadow); }
   .mobile-navigation-item svg { width: var(--spacing-5); height: var(--spacing-5); }
   .mobile-navigation-item .astryx-text { min-width: 0; color: inherit; font-size: inherit; line-height: inherit; overflow-wrap: normal; white-space: nowrap; }
-  .mobile-navigation-item[aria-current="page"], .mobile-navigation-item[data-active="true"], .mobile-navigation-more[aria-expanded="true"] { background: var(--color-accent-muted); color: var(--color-text-accent); font-weight: var(--font-weight-semibold); }
-  .mobile-navigation-item:active, .mobile-more-link:active { background: var(--color-background-muted); }
+  .mobile-navigation-item[aria-current="page"], .mobile-navigation-item[data-active="true"], .mobile-navigation-more[aria-expanded="true"] { background: color-mix(in srgb, var(--color-accent-muted) 70%, transparent); box-shadow: inset 0 var(--border-width) 0 color-mix(in srgb, var(--color-text-primary) 12%, transparent); color: var(--color-text-accent); font-weight: var(--font-weight-semibold); }
+  .mobile-navigation-item:active, .mobile-more-link:active { background: color-mix(in srgb, var(--color-background-muted) 70%, transparent); }
   .mobile-navigation-item:focus-visible, .mobile-more-link:focus-visible { outline: var(--spacing-0-5) solid var(--color-text-accent); outline-offset: var(--spacing-0-5); }
-  .mobile-more-navigation { max-height: 35dvh; overflow-y: auto; padding: var(--spacing-3) max(var(--spacing-4), env(safe-area-inset-right)) var(--spacing-3) max(var(--spacing-4), env(safe-area-inset-left)); border-bottom: var(--border-width) solid var(--color-border); }
+  .mobile-more-navigation { max-height: 35dvh; overflow-y: auto; padding: var(--spacing-3) max(var(--spacing-4), env(safe-area-inset-right)) var(--spacing-3) max(var(--spacing-4), env(safe-area-inset-left)); border-bottom: var(--border-width) solid color-mix(in srgb, var(--color-text-primary) 10%, transparent); }
   .mobile-more-link { display: flex; min-height: var(--spacing-12); align-items: center; gap: var(--spacing-3); padding: var(--spacing-3); border-radius: var(--radius-element); }
   .mobile-more-link[aria-current="page"] { background: var(--color-accent-muted); color: var(--color-text-accent); font-weight: var(--font-weight-semibold); }
   .mobile-more-link .astryx-text { color: inherit; }
