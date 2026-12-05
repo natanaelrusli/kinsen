@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { nextCategoryColor } from '../../shared/categoryColors'
 import type { Category } from '@kinsen/budget-domain'
 import { Button } from '@astryxdesign/core/Button'
 import { Stack } from '@astryxdesign/core/Stack'
@@ -7,7 +8,6 @@ import { Icon } from '../../shared/components/Icon'
 import { newId } from '../../shared/format/id'
 import { useBudgetStore } from '../../shared/state/budget-store'
 
-const palette = ['#E9A23B', '#5D8AA8', '#9B7EBD', '#6C9A8B', '#D17B88', '#D6A756', '#547C66']
 
 type NewExpenseCategoryProps = {
   /** Called with the saved category so the form can select it. */
@@ -41,7 +41,7 @@ export function NewExpenseCategory({ onCreated, triggerClassName }: NewExpenseCa
       mode: 'PERIOD',
       bucket: 'FLEXIBLE',
       allocation: 0,
-      color: palette[(snapshot?.categories.length ?? 0) % palette.length] ?? '#6C9A8B',
+      color: nextCategoryColor(snapshot?.categories.length ?? 0),
     }
     setBusy(true)
     setError(null)
