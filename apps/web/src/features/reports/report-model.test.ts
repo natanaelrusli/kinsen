@@ -85,4 +85,21 @@ describe('CSV export', () => {
     const view = buildReportView(overview, resolveWindow('ALL', snapshot, today))
     expect(buildCategoriesCsv(view).trim().split('\r\n')).toHaveLength(view.categories.length + 1)
   })
+
+  it('keeps commitment payments apart from everyday spending when separate', () => {
+    const planned = { ...snapshot, transactions: [
+      ...snapshot.transactions.filter((item) => !item.plannedExpenseId),
+      { ...snapshot.transactions[0]!, id: 'rent', amount: 100_000, categoryId: snapshot.plannedExpenses[0]!.categoryId, plannedExpenseId: snapshot.plannedExpenses[0]!.id, plannedOccurrenceDate: snapshot.plannedExpenses[0]!.dueDate },
+    ] }
+    const data = calculateOverview(planned, today)
+    const window = resolveWindow('ALL', planned, today)
+    const mixed = buildReportView(data, window, 10, 'mixed')
+    const separate = buildReportView(data, window, 10, 'separate')
+    expect(separate.commitmentSpent).toBe(100_000)
+    expect(separate.totalSpent).toBe(mixed.totalSpent - 100_000)
+    expect(separate.categories.reduce((sum, row) => sum + row.spent, 0)).toBe(separate.totalSpent)
+    expect(separate.daily.reduce((sum, point) => sum + point.amount + point.commitment, 0)).toBe(mixed.totalSpent)
+    expect(separate.top.some((item) => item.id === 'rent')).toBe(false)
+    expect(mixed.top.some((item) => item.id === 'rent')).toBe(true)
+  })
 })

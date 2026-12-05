@@ -5,9 +5,10 @@ import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Grid } from '@astryxdesign/core/Grid'
 import { Selector } from '@astryxdesign/core/Selector'
 import { Stack } from '@astryxdesign/core/Stack'
+import { Switch } from '@astryxdesign/core/Switch'
 import { Heading, Text } from '@astryxdesign/core/Text'
 import { useMemo, useState } from 'react'
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { DateOnly } from '@kinsen/budget-domain'
 import { addDays } from '@kinsen/budget-domain/date-only'
 import { formatDate, localToday } from '../../shared/format/date'
@@ -16,6 +17,7 @@ import { Icon } from '../../shared/components/Icon'
 import { LoadErrorState, PageHeader } from '../../shared/components/Primitives'
 import { PageSkeleton } from '../../shared/components/PageSkeleton'
 import { useBudgetStore } from '../../shared/state/budget-store'
+import { useSettingsStore } from '../../shared/state/settings-store'
 import { exportRangeOptions, resolveWindow, buildMutations, buildReport, type ExportRange } from '../export/export-data'
 import { buildCategoriesCsv, buildTransactionsCsv, csvBlob } from '../export/export-csv'
 import { buildReportView, customWindow } from './report-model'
@@ -30,6 +32,8 @@ export function ReportsPage() {
   const initialize = useBudgetStore((state) => state.initialize)
   const snapshot = useBudgetStore((state) => state.snapshot)
   const overview = useBudgetStore((state) => state.overview)
+  const separate = useSettingsStore((state) => state.reportsSeparateCommitments)
+  const setSeparate = useSettingsStore((state) => state.setReportsSeparateCommitments)
   const today = localToday()
   const [range, setRange] = useState<RangeChoice>('PERIOD')
   const [from, setFrom] = useState<DateOnly>(addDays(today, -29))
@@ -42,7 +46,7 @@ export function ReportsPage() {
     if (!snapshot) return null
     return range === 'CUSTOM' ? customWindow(from, to) : resolveWindow(range, snapshot, today)
   }, [range, from, to, snapshot, today])
-  const view = useMemo(() => (overview && window ? buildReportView(overview, window) : null), [overview, window])
+  const view = useMemo(() => (overview && window ? buildReportView(overview, window, 10, separate ? 'separate' : 'mixed') : null), [overview, window, separate])
 
   if (status === 'loading') return <PageSkeleton variant="overview" label="Loading your reports" />
   if (status === 'error' || !snapshot || !overview || !window || !view) return <LoadErrorState onRetry={() => void initialize()} />
@@ -87,6 +91,8 @@ export function ReportsPage() {
           <DateInput label="To" value={to as ISODateString} min={from as ISODateString} max={today as ISODateString} onChange={(value) => value && setTo(value as DateOnly)} presentation="native" format="system_date" />
         </>}
       </Stack>
+      <Switch label="Show commitments separately" description="Keep bill and subscription payments out of spending totals, categories and the daily average." labelPosition="start" labelSpacing="spread"
+        value={separate} onChange={setSeparate} className="settings-toggle-row" />
 
       <Stack className="reports-export" as="section" aria-label="Export" direction="horizontal" gap={2}>
         <Text type="supporting">Export this range</Text>
@@ -97,15 +103,15 @@ export function ReportsPage() {
       </Stack>
       {message && <Text type="supporting" role={failed ? 'alert' : 'status'}>{message}</Text>}
 
-      {view.count === 0 ? (
+      {view.count === 0 && view.commitmentSpent === 0 ? (
         <EmptyState className="empty-state" icon={<span className="empty-icon"><Icon name="activity" size={23} /></span>} title="No spending in this range"
           description="Pick a wider range, or record an expense to see your report." />
       ) : <>
         <Grid className="reports-tiles" columns={{ minWidth: 200, max: 4 }} gap={3}>
-          <article className="stat-card"><span className="stat-label">Spent in range</span><strong>{formatIdr(view.totalSpent)}</strong>
+          <article className="stat-card"><span className="stat-label">{separate ? 'Everyday spending' : 'Spent in range'}</span><strong>{formatIdr(view.totalSpent)}</strong>
             <span className="stat-detail">{delta ? `${delta.delta > 0 ? '▲' : delta.delta < 0 ? '▼' : '•'} ${formatIdr(Math.abs(delta.delta))}${delta.deltaPct === null ? '' : ` (${(Math.abs(delta.deltaPct) * 100).toFixed(1)}%)`} vs previous ${view.days} days` : `${formatDate(window.from ?? today)} – ${formatDate(window.to ?? today)}`}</span></article>
-          <article className="stat-card"><span className="stat-label">Transactions</span><strong>{view.count}</strong><span className="stat-detail">{view.days} days covered</span></article>
-          <article className="stat-card"><span className="stat-label">Daily average</span><strong>{formatIdr(view.dailyAverage)}</strong><span className="stat-detail">Across the whole range</span></article>
+          <article className="stat-card"><span className="stat-label">Transactions</span><strong>{view.count}</strong><span className="stat-detail">{view.days} days covered{separate && view.commitmentSpent > 0 ? ` · ${formatIdr(view.commitmentSpent)} in commitments paid separately` : ''}</span></article>
+          <article className="stat-card"><span className="stat-label">Daily average</span><strong>{formatIdr(view.dailyAverage)}</strong><span className="stat-detail">{separate ? 'Everyday spending, across the whole range' : 'Across the whole range'}</span></article>
           <article className="stat-card"><span className="stat-label">Biggest category</span><strong>{view.topCategory?.name ?? '—'}</strong><span className="stat-detail">{view.topCategory ? `${formatIdr(view.topCategory.spent)} · ${Math.round(view.topCategory.share * 100)}% of spending` : 'No spending yet'}</span></article>
         </Grid>
 
@@ -135,7 +141,9 @@ export function ReportsPage() {
                 <XAxis dataKey="date" tickFormatter={(value: string) => formatDate(value as DateOnly, { day: 'numeric', month: 'short' })} minTickGap={24} stroke="var(--color-text-secondary)" fontSize={12} />
                 <YAxis tickFormatter={(value: number) => formatCompactIdr(value)} width={88} stroke="var(--color-text-secondary)" fontSize={12} />
                 <Tooltip formatter={(value) => formatIdr(Number(value))} labelFormatter={(label) => formatDate(String(label) as DateOnly)} />
-                <Bar dataKey="amount" name="Spent" fill="var(--green)" radius={[3, 3, 0, 0]} />
+                {separate && <Legend />}
+                <Bar dataKey="amount" name={separate ? 'Everyday' : 'Spent'} stackId="spent" fill="var(--green)" radius={separate ? 0 : [3, 3, 0, 0]} />
+                {separate && <Bar dataKey="commitment" name="Commitments" stackId="spent" fill="var(--color-text-yellow)" radius={[3, 3, 0, 0]} />}
               </BarChart>
             </ResponsiveContainer>
           </div>
