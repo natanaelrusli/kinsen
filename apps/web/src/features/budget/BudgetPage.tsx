@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { nextCategoryColor } from '../../shared/categoryColors'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -78,7 +79,6 @@ function writeColdMoneyPreference(on: boolean): void {
   try { window.localStorage.setItem(COLD_MONEY_PREF_KEY, on ? 'on' : 'off') } catch { /* preference is a convenience only */ }
 }
 
-const palette = ['#E9A23B', '#5D8AA8', '#9B7EBD', '#6C9A8B', '#D17B88', '#D6A756', '#547C66']
 
 function categoryFromForm(value: BudgetFormValues['categories'][number]): Category {
   const { defaultCadence, icon, ...category } = value
@@ -154,7 +154,7 @@ export function BudgetPage() {
 
   function addCategory(scheduled: boolean) {
     const id = newId('category')
-    append({ id, name: '', mode: scheduled ? 'SCHEDULED' : 'PERIOD', bucket: scheduled ? 'PLANNED' : 'FLEXIBLE', allocation: 0, color: palette[fields.length % palette.length] ?? '#6C9A8B', icon: '', defaultCadence: '' })
+    append({ id, name: '', mode: scheduled ? 'SCHEDULED' : 'PERIOD', bucket: scheduled ? 'PLANNED' : 'FLEXIBLE', allocation: 0, color: nextCategoryColor(fields.length), icon: '', defaultCadence: '' })
     setExpanded((current) => new Set(current).add(id))
   }
 

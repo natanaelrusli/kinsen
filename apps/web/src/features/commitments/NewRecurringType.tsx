@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { nextCategoryColor } from '../../shared/categoryColors'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -11,7 +12,6 @@ import { Icon } from '../../shared/components/Icon'
 import { newId } from '../../shared/format/id'
 import { useBudgetStore } from '../../shared/state/budget-store'
 
-const palette = ['#6C9A8B', '#D17B88', '#E9A23B', '#5D8AA8', '#9B7EBD', '#D6A756', '#547C66']
 
 const newTypeSchema = z.object({
   name: z.string().trim().min(1, 'Name this type.').max(40, 'Keep names under 40 characters.'),
@@ -54,7 +54,7 @@ export function NewRecurringType({ existingNames, onCreated }: NewRecurringTypeP
       mode: 'SCHEDULED',
       bucket: 'PLANNED',
       allocation: 0,
-      color: palette[(snapshot?.categories.length ?? 0) % palette.length] ?? '#6C9A8B',
+      color: nextCategoryColor(snapshot?.categories.length ?? 0),
       ...(values.icon ? { icon: values.icon } : {}),
       defaultCadence: values.defaultCadence,
     }

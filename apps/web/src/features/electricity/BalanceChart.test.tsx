@@ -95,4 +95,9 @@ describe('BalanceChart', () => {
     expect(xTickLabels(container).length).toBeGreaterThan(0)
     expect(container.querySelector('[role="alert"]')).toBeNull()
   })
+  it('keeps start, middle and end dates readable on a phone-width chart', () => {
+    stubViewport(342)
+    const { container } = render(<BalanceChart observations={history} />)
+    expect(xTickLabels(container)).toEqual(['1 Oct 2026', '5 Oct', '9 Oct 2026'])
+  })
 })

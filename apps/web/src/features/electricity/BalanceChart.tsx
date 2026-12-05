@@ -10,11 +10,16 @@ import { daysBetween } from '@kinsen/budget-domain/date-only'
 import { formatDate } from '../../shared/format/date'
 
 const CHART_HEIGHT = 268
-const CHART_MARGIN = { top: 24, right: 30, bottom: 4, left: 62 }
+const CHART_MARGIN = { top: 24, right: 16, bottom: 4, left: 48 }
 /** Room for the x-axis date labels below the plot, including their tick margin. */
 const X_AXIS_HEIGHT = 30
-/** Widest a single date label can render before it crowds its neighbour. */
-const AXIS_LABEL_WIDTH = 96
+/** Approximate glyph width of a 12px tabular axis label, used to detect collisions. */
+const AXIS_CHAR_WIDTH = 6.6
+/** Minimum clear space kept between two neighbouring date labels. */
+const AXIS_LABEL_GAP = 8
+function labelWidth(label: string): number {
+  return label.length * AXIS_CHAR_WIDTH
+}
 /**
  * Recharts anchors a y-axis label to the axis midpoint; lift it to sit above the
  * highest tick, level with the top of the plot.
@@ -119,7 +124,10 @@ function buildModel(observations: readonly TokenObservation[]): BalanceChartMode
   // Same-day readings share one offset, and a short history can make the chosen
   // midpoint coincide with an endpoint, so key labels by offset to keep ticks unique.
   const candidates = new Map<number, string>()
-  for (const point of [points[0]!, points[Math.floor((points.length - 1) / 2)]!, points[points.length - 1]!]) {
+  const midpoint = points.reduce((best, point) => (Math.abs(point.offset - spanDays / 2) < Math.abs(best.offset - spanDays / 2) ? point : best))
+  // Endpoints anchor the scale and carry the year; the midpoint stays short so it fits on narrow screens.
+  candidates.set(midpoint.offset, formatDate(midpoint.date, { day: 'numeric', month: 'short' }))
+  for (const point of [points[0]!, points[points.length - 1]!]) {
     candidates.set(point.offset, formatDate(point.date, { day: 'numeric', month: 'short', year: 'numeric' }))
   }
   const offsets = [...candidates.keys()].sort((a, b) => a - b)
@@ -144,16 +152,30 @@ export function BalanceChart({ observations }: { observations: readonly TokenObs
    * Recharts hands us each tick's real x position, so drop a label only when it
    * genuinely overlaps one already placed, rather than guessing from a nominal width.
    */
+  let firstTickX: number | null = null
   function renderDateTick({ x, y, payload, index, visibleTicksCount }: XAxisTickContentProps) {
     const offset = payload?.value
     if (typeof x !== 'number' || typeof y !== 'number' || typeof offset !== 'number') return null
     const label = model?.dateLabels.get(offset)
     if (!label) return null
-    const anchor = index === 0 ? 'start' : index === visibleTicksCount - 1 ? 'end' : 'middle'
-    const start = anchor === 'start' ? x : anchor === 'end' ? x - AXIS_LABEL_WIDTH : x - AXIS_LABEL_WIDTH / 2
-    const end = start + AXIS_LABEL_WIDTH
-    // Interior labels are the only ones that can be sacrificed; the endpoints anchor the scale.
-    if (anchor === 'middle' && placedLabelRanges.some(([from, to]) => start < to && end > from)) return null
+    const width = labelWidth(label)
+    const isFirst = index === 0
+    const isLast = index === visibleTicksCount - 1
+    const anchor = isFirst ? 'start' : isLast ? 'end' : 'middle'
+    const start = anchor === 'start' ? x : anchor === 'end' ? x - width : x - width / 2
+    const end = start + width
+    if (isFirst) firstTickX = x
+    if (anchor === 'middle') {
+      // Interior labels are the only ones that can be sacrificed; the endpoints anchor the scale.
+      if (placedLabelRanges.some(([from, to]) => start < to + AXIS_LABEL_GAP && end + AXIS_LABEL_GAP > from)) return null
+      // The last label is not placed yet, so project where it will land and keep clear of it.
+      const lastOffset = model?.offsets[model.offsets.length - 1]
+      const lastLabel = lastOffset === undefined ? undefined : model?.dateLabels.get(lastOffset)
+      if (firstTickX !== null && lastOffset !== undefined && lastLabel && offset > 0) {
+        const lastX = firstTickX + ((x - firstTickX) / offset) * lastOffset
+        if (end + AXIS_LABEL_GAP > lastX - labelWidth(lastLabel)) return null
+      }
+    }
     placedLabelRanges.push([start, end])
     return (
       <text key={offset} x={x} y={y} className="electricity-chart-axis-label" textAnchor={anchor}>

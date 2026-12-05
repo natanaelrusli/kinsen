@@ -139,9 +139,12 @@ export function useTransactionForm({ open, initial = null, initialDate, linkedOc
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : 'Expense could not be saved.')
     }
-  }, () => {
+  }, (invalid) => {
     setSubmitError(null)
     setValidationAttempt((attempt) => attempt + 1)
+    // The inline summary can sit off-screen on a phone, so surface the problem as a toast too.
+    const labels = TRANSACTION_FORM_FIELDS.filter(({ name }) => invalid[name]).map(({ label }) => label)
+    toast({ type: 'error', body: labels.length ? `Check ${labels.join(', ')}` : 'Check the highlighted fields', uniqueID: 'expense-invalid' })
   })
 
   return {
