@@ -51,3 +51,16 @@ describe('replacePreferences', () => {
     vi.restoreAllMocks()
   })
 })
+
+describe('commitment display preferences', () => {
+  it('defaults to counting commitments in averages and mixing them in reports', () => {
+    expect(defaultPreferences.averageIncludesCommitments).toBe(true)
+    expect(defaultPreferences.reportsSeparateCommitments).toBe(false)
+  })
+  it('keeps stored booleans and ignores anything else', () => {
+    const kept = sanitizePreferences({ averageIncludesCommitments: false, reportsSeparateCommitments: true })
+    expect(kept.averageIncludesCommitments).toBe(false)
+    expect(kept.reportsSeparateCommitments).toBe(true)
+    expect(sanitizePreferences({ averageIncludesCommitments: 'no' }).averageIncludesCommitments).toBe(true)
+  })
+})

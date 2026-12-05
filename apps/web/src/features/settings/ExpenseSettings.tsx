@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Selector } from '@astryxdesign/core/Selector'
 import { Stack } from '@astryxdesign/core/Stack'
+import { Switch } from '@astryxdesign/core/Switch'
 import { Heading, Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { useAssetStore } from '../../shared/state/asset-store'
@@ -45,12 +46,20 @@ export function SpendingAverageSettings() {
   const weekend = useSettingsStore((state) => state.weekendAverageTarget)
   const setWeekday = useSettingsStore((state) => state.setWeekdayAverageTarget)
   const setWeekend = useSettingsStore((state) => state.setWeekendAverageTarget)
+  const includeCommitments = useSettingsStore((state) => state.averageIncludesCommitments)
+  const setIncludeCommitments = useSettingsStore((state) => state.setAverageIncludesCommitments)
+  const separateInReports = useSettingsStore((state) => state.reportsSeparateCommitments)
+  const setSeparateInReports = useSettingsStore((state) => state.setReportsSeparateCommitments)
   return (
     <Stack className="settings-group" gap={3}>
       <Heading level={3}>Average daily spending</Heading>
       <Text>Weekdays and weekends rarely look alike, so each gets its own average on the Overview. Set a daily target for either to see how you are tracking against it.</Text>
       <TargetField label="Weekday target (Mon–Fri)" value={weekday} onCommit={setWeekday} />
       <TargetField label="Weekend target (Sat–Sun)" value={weekend} onCommit={setWeekend} />
+      <Switch label="Include commitments in daily averages" description="Count bills and subscription payments in the Overview averages. Turn off to see only your everyday spending pace." labelPosition="start" labelSpacing="spread"
+        value={includeCommitments} onChange={setIncludeCommitments} className="settings-toggle-row" />
+      <Switch label="Show commitments separately in Reports" description="Keep bill and subscription payments apart from everyday spending in totals, categories and the daily chart." labelPosition="start" labelSpacing="spread"
+        value={separateInReports} onChange={setSeparateInReports} className="settings-toggle-row" />
     </Stack>
   )
 }

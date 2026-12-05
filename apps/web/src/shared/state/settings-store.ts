@@ -135,6 +135,10 @@ export type AppPreferences = {
   /** Expected average daily spend on Mon-Fri / Sat-Sun, in rupiah; null means no target. */
   weekdayAverageTarget: number | null
   weekendAverageTarget: number | null
+  /** Overview daily averages count commitment payments (bills, subscriptions); off shows the everyday pace. */
+  averageIncludesCommitments: boolean
+  /** Reports keep commitment payments apart from everyday spending instead of mixing them in. */
+  reportsSeparateCommitments: boolean
   /** How many days ahead of a due date reminders start. */
   reminderLeadDays: ReminderLeadDays
   /** Show browser notifications (only while permission is granted). */
@@ -166,6 +170,8 @@ type SettingsState = AppPreferences & {
   setDefaultPaidFromAssetId: (id: string | null) => void
   setWeekdayAverageTarget: (amount: number | null) => void
   setWeekendAverageTarget: (amount: number | null) => void
+  setAverageIncludesCommitments: (include: boolean) => void
+  setReportsSeparateCommitments: (separate: boolean) => void
   setReminderLeadDays: (days: ReminderLeadDays) => void
   setNotificationsEnabled: (enabled: boolean) => void
   setEveningNudge: (enabled: boolean) => void
@@ -195,6 +201,8 @@ export const defaultPreferences: AppPreferences = {
   defaultPaidFromAssetId: null,
   weekdayAverageTarget: null,
   weekendAverageTarget: null,
+  averageIncludesCommitments: true,
+  reportsSeparateCommitments: false,
   reminderLeadDays: 3,
   notificationsEnabled: false,
   eveningNudge: false,
@@ -262,6 +270,8 @@ export function sanitizePreferences(raw: unknown): AppPreferences {
     defaultPaidFromAssetId: typeof value.defaultPaidFromAssetId === 'string' && value.defaultPaidFromAssetId ? value.defaultPaidFromAssetId : null,
     weekdayAverageTarget: readAmount(value.weekdayAverageTarget),
     weekendAverageTarget: readAmount(value.weekendAverageTarget),
+    averageIncludesCommitments: typeof value.averageIncludesCommitments === 'boolean' ? value.averageIncludesCommitments : defaultPreferences.averageIncludesCommitments,
+    reportsSeparateCommitments: typeof value.reportsSeparateCommitments === 'boolean' ? value.reportsSeparateCommitments : defaultPreferences.reportsSeparateCommitments,
     reminderLeadDays: reminderLeadDayOptions.find((days) => days === value.reminderLeadDays) ?? defaultPreferences.reminderLeadDays,
     notificationsEnabled: typeof value.notificationsEnabled === 'boolean' ? value.notificationsEnabled : defaultPreferences.notificationsEnabled,
     eveningNudge: typeof value.eveningNudge === 'boolean' ? value.eveningNudge : defaultPreferences.eveningNudge,
@@ -314,6 +324,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
       defaultPaidFromAssetId: changes.defaultPaidFromAssetId !== undefined ? changes.defaultPaidFromAssetId : current.defaultPaidFromAssetId,
       weekdayAverageTarget: changes.weekdayAverageTarget !== undefined ? changes.weekdayAverageTarget : current.weekdayAverageTarget,
       weekendAverageTarget: changes.weekendAverageTarget !== undefined ? changes.weekendAverageTarget : current.weekendAverageTarget,
+      averageIncludesCommitments: changes.averageIncludesCommitments ?? current.averageIncludesCommitments,
+      reportsSeparateCommitments: changes.reportsSeparateCommitments ?? current.reportsSeparateCommitments,
       reminderLeadDays: changes.reminderLeadDays ?? current.reminderLeadDays,
       notificationsEnabled: changes.notificationsEnabled ?? current.notificationsEnabled,
       eveningNudge: changes.eveningNudge ?? current.eveningNudge,
@@ -343,6 +355,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
     setDefaultPaidFromAssetId: (defaultPaidFromAssetId) => update({ defaultPaidFromAssetId }),
     setWeekdayAverageTarget: (amount) => update({ weekdayAverageTarget: readAmount(amount) }),
     setWeekendAverageTarget: (amount) => update({ weekendAverageTarget: readAmount(amount) }),
+    setAverageIncludesCommitments: (averageIncludesCommitments) => update({ averageIncludesCommitments }),
+    setReportsSeparateCommitments: (reportsSeparateCommitments) => update({ reportsSeparateCommitments }),
     setReminderLeadDays: (reminderLeadDays) => update({ reminderLeadDays: reminderLeadDayOptions.find((days) => days === reminderLeadDays) ?? defaultPreferences.reminderLeadDays }),
     setNotificationsEnabled: (notificationsEnabled) => update({ notificationsEnabled }),
     setEveningNudge: (eveningNudge) => update({ eveningNudge }),

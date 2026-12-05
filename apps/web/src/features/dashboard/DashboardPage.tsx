@@ -32,16 +32,20 @@ import { ExplainerDialog } from '../../shared/components/ExplainerDialog'
 import { SafeToSpendExplainer } from './SafeToSpendExplainer'
 import { NeedsAttentionCard } from './NeedsAttentionCard'
 import { WeeklyPaceCard } from './WeeklyPaceCard'
-function AverageMetric({ label, average, target }: { label: string; average: DayTypeAverage; target: number | null }) {
-  const difference = target === null ? 0 : average.average - target
+function AverageMetric({ label, average, target, includeCommitments }: { label: string; average: DayTypeAverage; target: number | null; includeCommitments: boolean }) {
+  // The headline follows the setting; targets are compared against that same headline.
+  const headline = includeCommitments ? average.average : average.everydayAverage
+  const difference = target === null ? 0 : headline - target
   return (
     <article>
       <span>{label}</span>
-      <strong>{average.days === 0 ? '–' : formatIdr(average.average)}</strong>
+      <strong>{average.days === 0 ? '–' : formatIdr(headline)}</strong>
       {target === null
         ? <span>{average.days === 0 ? 'No days yet' : `per day · ${average.days} ${average.days === 1 ? 'day' : 'days'}`}</span>
         : <span className={average.days > 0 ? difference > 0 ? 'average-over' : 'average-under' : undefined}>{average.days === 0 ? `Target ${formatIdr(target)}` : difference > 0 ? `${formatIdr(difference)} over ${formatIdr(target)} target` : `${formatIdr(-difference)} under ${formatIdr(target)} target`}</span>}
-      {average.commitmentSpent > 0 && <span className="average-everyday"><strong>{formatIdr(average.everydayAverage)}</strong> without commitments</span>}
+      {average.commitmentSpent > 0 && (includeCommitments
+        ? <span className="average-everyday"><strong>{formatIdr(average.everydayAverage)}</strong> without commitments</span>
+        : <span className="average-everyday"><strong>{formatIdr(average.average)}</strong> with commitments</span>)}
     </article>
   )
 }
@@ -70,6 +74,7 @@ export function DashboardPage() {
   const subscriptionSummary = useMemo(() => snapshot && overview ? summarizeSubscriptions({ ...snapshot, subscriptions: readSubscriptions() }, overview.today) : null, [snapshot, overview])
   const weekdayTarget = useSettingsStore((state) => state.weekdayAverageTarget)
   const weekendTarget = useSettingsStore((state) => state.weekendAverageTarget)
+  const includeCommitments = useSettingsStore((state) => state.averageIncludesCommitments)
   const averages = useMemo(() => snapshot && overview ? spendingAverages(snapshot, overview.today) : null, [snapshot, overview])
   const hasActiveLiabilities = assetData.liabilities.some((liability) => !liability.archivedAt)
   const navigate = useNavigate()
@@ -129,13 +134,15 @@ export function DashboardPage() {
           <article><span>Due in 7 days</span><strong>{formatIdr(subscriptionSummary.upcoming7Days.reduce((sum, item) => sum + item.outstandingAmount, 0))}</strong><span>Subscription renewals</span></article>
         </div>
         {averages && <div className="dashboard-assets-metrics dashboard-average-metrics" role="group" aria-label="Average daily spending">
-          <AverageMetric label="Average per day" average={averages.overall} target={null} />
-          <AverageMetric label="Weekday average" average={averages.weekday} target={weekdayTarget} />
-          <AverageMetric label="Weekend average" average={averages.weekend} target={weekendTarget} />
+          <AverageMetric label="Average per day" average={averages.overall} target={null} includeCommitments={includeCommitments} />
+          <AverageMetric label="Weekday average" average={averages.weekday} target={weekdayTarget} includeCommitments={includeCommitments} />
+          <AverageMetric label="Weekend average" average={averages.weekend} target={weekendTarget} includeCommitments={includeCommitments} />
         </div>}
         <p className="dashboard-assets-note">
           {averages && averages.overall.commitmentSpent > 0
-            ? <>Averages include <strong>{formatIdr(averages.overall.commitmentSpent)}</strong> paid toward commitments; “without commitments” shows your everyday pace. </>
+            ? includeCommitments
+              ? <>Averages include <strong>{formatIdr(averages.overall.commitmentSpent)}</strong> paid toward commitments; “without commitments” shows your everyday pace. </>
+              : <>Averages leave out <strong>{formatIdr(averages.overall.commitmentSpent)}</strong> paid toward commitments; “with commitments” shows the full amount. </>
             : <>No commitment payments this period, so these averages are all everyday spending.</>}
         </p>
         <ExplainerDialog triggerLabel="How are these calculated?" title="How are these calculated?" description="Daily averages for this budget period.">
@@ -144,7 +151,7 @@ export function DashboardPage() {
               <Text type="supporting">{averages && averages.overall.commitmentSpent > 0
                 ? `Paying a commitment such as a bill or subscription adds to the day it was paid, which can make that day look expensive. ${formatIdr(averages.overall.commitmentSpent)} of your spending this period was commitment payments. The “without commitments” figures leave those out so they show your everyday pace.`
                 : 'Commitment payments (bills and subscriptions) would be left out of the “without commitments” figures, but none have been paid this period.'}</Text>
-              <Text type="supporting">Daily targets are compared against the full average, commitments included.</Text>
+              <Text type="supporting">Daily targets are compared against the average shown, so they follow your “Include commitments” setting.</Text>
               <Link color="inherit" href="/settings?section=dashboard">Set daily targets</Link>
             </Stack>
         </ExplainerDialog>
