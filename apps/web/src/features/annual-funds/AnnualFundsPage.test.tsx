@@ -39,7 +39,7 @@ describe('AnnualFundsPage', () => {
     load([yearly('ins', 'Car insurance', '2025-11-20', 2_400_000)])
     renderPage()
     expect(screen.getByLabelText('Overdue')).toBeInTheDocument()
-    expect(screen.getByText('Car insurance · Overdue')).toBeInTheDocument()
+    expect(screen.getByText(/^Overdue since/)).toBeInTheDocument()
   })
 
   it('shows an empty state linking to commitments', () => {
