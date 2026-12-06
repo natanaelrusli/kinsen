@@ -32,6 +32,8 @@ import { ExplainerDialog } from '../../shared/components/ExplainerDialog'
 import { SafeToSpendExplainer } from './SafeToSpendExplainer'
 import { NeedsAttentionCard } from './NeedsAttentionCard'
 import { WeeklyPaceCard } from './WeeklyPaceCard'
+const CATEGORY_PULSE_LIMIT = 5
+
 function AverageMetric({ label, average, target, includeCommitments }: { label: string; average: DayTypeAverage; target: number | null; includeCommitments: boolean }) {
   // The headline follows the setting; targets are compared against that same headline.
   const headline = includeCommitments ? average.average : average.everydayAverage
@@ -79,10 +81,15 @@ export function DashboardPage() {
   const hasActiveLiabilities = assetData.liabilities.some((liability) => !liability.archivedAt)
   const navigate = useNavigate()
   const [formOpen, setFormOpen] = useState(false)
+  const [showAllCategories, setShowAllCategories] = useState(false)
   const [editing, setEditing] = useState<Transaction | null>(null)
   const [confirmingTransaction, setConfirmingTransaction] = useState<Transaction | null>(null)
   const { error, message: deleteMessage, undoTransaction, deleting, deleteTransaction, undoDelete } = useUndoableTransactionDelete(runMutation)
   const recentTransactions = useMemo(() => (snapshot?.transactions ?? []).slice().sort(compareTransactionsNewestFirst).slice(0, 4), [snapshot?.transactions])
+  // Largest spenders first; the rest sit behind "Show more" so the card stays short.
+  const rankedCategories = [...(overview?.categorySummaries ?? [])].sort((a, b) => b.spent - a.spent)
+  const visibleCategories = showAllCategories ? rankedCategories : rankedCategories.slice(0, CATEGORY_PULSE_LIMIT)
+  const hiddenCategoryCount = Math.max(0, rankedCategories.length - CATEGORY_PULSE_LIMIT)
   if (status === 'loading') return <PageSkeleton variant="overview" label="Loading your budget" />
   if (status === 'error' || !snapshot || !overview) return <LoadErrorState onRetry={() => void initialize()} />
 
@@ -173,12 +180,13 @@ export function DashboardPage() {
         {dashboardSections.categories && <Card className="category-section" role="region" aria-labelledby="category-pulse-title" padding={5}>
           <div className="section-heading"><div><p className="eyebrow">WHERE IT GOES</p><h2 id="category-pulse-title">Category pulse</h2></div><Link className="text-link" color="inherit" href="/budget">Edit allocations <Icon name="arrow" size={15} /></Link></div>
           {overview.categorySummaries.length === 0 ? <EmptyState className="empty-state" icon={<span className="empty-icon"><Icon name="wallet" size={23} /></span>} title="Add your categories" description="Set flexible and planned categories to give your budget structure." actions={<Button label="Set up budget" className="button button-secondary" variant="secondary" href="/budget" />} /> : <div className="category-pulse-list">
-            {overview.categorySummaries.map(({ category, spent, committed, remainingAllocation, overspent }) => <article className="category-pulse" key={category.id}>
+            {visibleCategories.map(({ category, spent, committed, remainingAllocation, overspent }) => <article className="category-pulse" key={category.id}>
               <div className="category-pulse-heading"><CategoryIcon icon={category.icon} color={category.color} /><div><strong>{category.name}</strong><span>{category.mode === 'DAILY' ? 'Daily' : category.mode === 'PERIOD' ? 'Period' : 'Scheduled'} · {category.bucket.toLowerCase()}</span></div><strong className={overspent ? 'money-danger' : ''}>{formatIdr(spent)}</strong></div>
               <ProgressBar className="app-progress-bar" value={category.allocation ? spent / category.allocation * 100 : spent > 0 ? 100 : 0} label={`${category.name} allocation used`} style={{'--color-accent': overspent ? 'var(--rust)' : category.color} as CSSProperties} isLabelHidden />
               <div className="category-pulse-footer"><span>{overspent ? `Over allocation by ${formatIdr(-remainingAllocation)}` : `${formatIdr(Math.max(0, remainingAllocation))} allocation left`}</span>{committed > 0 && <span>{formatIdr(committed)} committed</span>}</div>
             </article>)}
           </div>}
+          {hiddenCategoryCount > 0 && <Button label={showAllCategories ? 'Show fewer' : `Show ${hiddenCategoryCount} more`} variant="ghost" type="button" aria-expanded={showAllCategories} className="category-pulse-toggle" onClick={() => setShowAllCategories((open) => !open)} />}
         </Card>}
 
         {dashboardSections.commitments && <section className="section-block commitments-preview">

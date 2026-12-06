@@ -1,4 +1,4 @@
-import { Button } from '@astryxdesign/core/Button'
+import { DropdownMenu, type DropdownMenuOption } from '@astryxdesign/core/DropdownMenu'
 import type { ISODateString } from '@astryxdesign/core/Calendar'
 import { DateInput } from '@astryxdesign/core/DateInput'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
@@ -73,12 +73,23 @@ export function ReportsPage() {
     }
   }
 
-  const maxCategory = Math.max(1, ...view.categories.map((row) => Math.max(row.spent, row.allocation)))
+  const maxCategory = Math.max(1, ...view.categories.map((row) => row.spent))
+  const spentCategories = view.categories.filter((row) => row.spent > 0)
+  const idleCategories = view.categories.filter((row) => row.spent === 0 && row.allocation > 0)
   const delta = view.comparison
-  const exportButton = (kind: ExportKind, label: string, icon: 'receipt' | 'overview') => (
-    <Button key={kind} label={busy === kind ? 'Preparing…' : label} variant="secondary" size="sm" type="button" isDisabled={busy !== null}
-      icon={<Icon name={icon} aria-hidden="true" size={16} />} onClick={() => void run(kind)} />
-  )
+  const exportItem = (kind: ExportKind, label: string, description: string, icon: 'receipt' | 'overview') => ({
+    id: kind, label, description, icon: <Icon name={icon} aria-hidden="true" size={18} />, isDisabled: busy !== null, onClick: () => void run(kind),
+  })
+  const exportItems: DropdownMenuOption[] = [
+    { type: 'section', title: 'PDF', items: [
+      exportItem('report-pdf', 'Report summary', 'Totals, categories and daily spending', 'overview'),
+      exportItem('mutations-pdf', 'Transactions list', 'Every expense in this range', 'receipt'),
+    ] },
+    { type: 'section', title: 'Spreadsheet (CSV)', items: [
+      exportItem('transactions-csv', 'Transactions', 'One row per expense', 'receipt'),
+      exportItem('categories-csv', 'Categories', 'Spent and share per category', 'overview'),
+    ] },
+  ]
 
   return (
     <Stack as="div" className="reports-page" gap={0}>
@@ -90,24 +101,20 @@ export function ReportsPage() {
           <DateInput label="From" value={from as ISODateString} max={to as ISODateString} onChange={(value) => value && setFrom(value as DateOnly)} presentation="native" format="system_date" />
           <DateInput label="To" value={to as ISODateString} min={from as ISODateString} max={today as ISODateString} onChange={(value) => value && setTo(value as DateOnly)} presentation="native" format="system_date" />
         </>}
+        <Switch label="Commitments separate" labelPosition="start" labelSpacing="spread" className="reports-separate-switch"
+          value={separate} onChange={setSeparate} />
+        <DropdownMenu
+          button={{ label: busy ? 'Preparing…' : 'Export', variant: 'secondary', icon: <Icon name="receipt" aria-hidden="true" size={16} />, isDisabled: busy !== null, className: 'reports-export-trigger' }}
+          items={exportItems} menuWidth={280} alignment="end" presentation="adaptive" />
       </Stack>
-      <Switch label="Show commitments separately" description="Keep bill and subscription payments out of spending totals, categories and the daily average." labelPosition="start" labelSpacing="spread"
-        value={separate} onChange={setSeparate} className="settings-toggle-row" />
 
-      <Stack className="reports-export" as="section" aria-label="Export" direction="horizontal" gap={2}>
-        <Text type="supporting">Export this range</Text>
-        {exportButton('report-pdf', 'Report PDF', 'overview')}
-        {exportButton('mutations-pdf', 'Transactions PDF', 'receipt')}
-        {exportButton('transactions-csv', 'Transactions CSV', 'receipt')}
-        {exportButton('categories-csv', 'Categories CSV', 'overview')}
-      </Stack>
       {message && <Text type="supporting" role={failed ? 'alert' : 'status'}>{message}</Text>}
 
       {view.count === 0 && view.commitmentSpent === 0 ? (
         <EmptyState className="empty-state" icon={<span className="empty-icon"><Icon name="activity" size={23} /></span>} title="No spending in this range"
           description="Pick a wider range, or record an expense to see your report." />
       ) : <>
-        <Grid className="reports-tiles" columns={{ minWidth: 200, max: 4 }} gap={3}>
+        <Grid className="reports-tiles" columns={{ minWidth: 150, max: 4 }} gap={3}>
           <article className="stat-card"><span className="stat-label">{separate ? 'Everyday spending' : 'Spent in range'}</span><strong>{formatIdr(view.totalSpent)}</strong>
             <span className="stat-detail">{delta ? `${delta.delta > 0 ? '▲' : delta.delta < 0 ? '▼' : '•'} ${formatIdr(Math.abs(delta.delta))}${delta.deltaPct === null ? '' : ` (${(Math.abs(delta.deltaPct) * 100).toFixed(1)}%)`} vs previous ${view.days} days` : `${formatDate(window.from ?? today)} – ${formatDate(window.to ?? today)}`}</span></article>
           <article className="stat-card"><span className="stat-label">Transactions</span><strong>{view.count}</strong><span className="stat-detail">{view.days} days covered{separate && view.commitmentSpent > 0 ? ` · ${formatIdr(view.commitmentSpent)} in commitments paid separately` : ''}</span></article>
@@ -118,18 +125,17 @@ export function ReportsPage() {
         <section className="section-block reports-section" aria-labelledby="reports-category-title">
           <Heading level={2} id="reports-category-title">Spending by category</Heading>
           <Stack as="ul" className="reports-bars" gap={2}>
-            {view.categories.filter((row) => row.spent > 0 || row.allocation > 0).map((row) => (
+            {spentCategories.map((row) => (
               <li key={row.id} className="reports-bar-row">
                 <span className="reports-bar-name"><i style={{ background: row.color }} aria-hidden="true" />{row.name}</span>
                 <span className="reports-bar-track" aria-hidden="true">
                   <span className="reports-bar-fill" style={{ width: `${row.spent / maxCategory * 100}%`, background: row.color }} />
-                  {row.allocation > 0 && <span className="reports-bar-limit" style={{ left: `${row.allocation / maxCategory * 100}%` }} />}
                 </span>
-                <span className="reports-bar-value">{formatIdr(row.spent)}<small>{Math.round(row.share * 100)}%</small></span>
+                <span className="reports-bar-value">{formatIdr(row.spent)}<small>{Math.round(row.share * 100)}% of spending{row.allocation > 0 ? ` · ${Math.round(row.spent / row.allocation * 100)}% of budget` : ''}</small></span>
               </li>
             ))}
           </Stack>
-          <Text type="supporting">The tick marks each category's budget allocation.</Text>
+          {idleCategories.length > 0 && <Text type="supporting">{idleCategories.length} {idleCategories.length === 1 ? 'category' : 'categories'} with no spending: {idleCategories.map((row) => row.name).join(', ')}.</Text>}
         </section>
 
         <section className="section-block reports-section" aria-labelledby="reports-daily-title">
