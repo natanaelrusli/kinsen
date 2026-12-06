@@ -1,6 +1,6 @@
 import { useMemo, type CSSProperties } from 'react'
+import { Button } from '@astryxdesign/core/Button'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
-import { Link } from '@astryxdesign/core/Link'
 import { ProgressBar } from '@astryxdesign/core/ProgressBar'
 import { Stack } from '@astryxdesign/core/Stack'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
@@ -57,7 +57,7 @@ export function AnnualFundsPage() {
   return (
     <Stack as="div" gap={0}>
       <PageHeader eyebrow="SINKING FUNDS" title="Annual funds" description="Big yearly bills like insurance, vehicle tax, school fees and Eid, spread into small monthly amounts." />
-      <Stack as="div" className="stat-grid three-stats annual-fund-stats">
+      {funds.length > 0 && <Stack as="div" className="stat-grid three-stats annual-fund-stats">
         <article className="stat-card stat-card-primary">
           <span className="stat-label">Set aside each month</span>
           <strong>{formatIdr(summary?.totalMonthlySetAside ?? 0)}</strong>
@@ -73,10 +73,10 @@ export function AnnualFundsPage() {
           <strong>{next ? next.name : 'Nothing due'}</strong>
           <span className="stat-detail">{next ? `${formatDate(next.nextDueDate)} · ${daysLeft(next)}` : 'Add a yearly commitment to start'}</span>
         </article>
-      </Stack>
-      <section className="section-block">
+      </Stack>}
+      <section className="section-block annual-fund-section">
         <Stack as="div" direction="horizontal" justify="between" align="center" className="section-heading">
-          <Stack as="div" gap={0}><Text type="label">NEXT DUE FIRST</Text><Heading level={2}>Your yearly bills</Heading></Stack>
+          <Stack as="div" gap={0}><p className="eyebrow">NEXT DUE FIRST</p><Heading level={2}>Your yearly bills</Heading></Stack>
           <ExplainerDialog triggerLabel="How is this calculated?" title="How is this calculated?" description="Annual funds, using your own yearly commitments.">
             <Stack gap={3}>
               <Text>Each yearly commitment is a bill you will have to pay once a year. We count the months until its next due date and divide what is still unpaid by that number, rounded up to the next rupiah.</Text>
@@ -89,8 +89,11 @@ export function AnnualFundsPage() {
             className="empty-state"
             icon={<span className="empty-icon"><Icon name="clock" size={23} /></span>}
             title="No yearly commitments yet"
-            description="Add a commitment that repeats yearly, such as insurance or vehicle tax, and it will show up here with a monthly amount to set aside."
-            actions={<Link href="/commitments">Add a yearly commitment</Link>}
+            description="Add a commitment that repeats yearly and it will show up here with the monthly amount to set aside, so the bill never catches you off guard."
+            actions={<Stack gap={3} align="center">
+              <Button label="Add a yearly commitment" variant="primary" href="/commitments" icon={<Icon name="plus" size={16} aria-hidden="true" />} />
+              <Text type="supporting">Good fits: insurance, vehicle tax, school fees, Eid. Choose “Yearly” when you set the repeat.</Text>
+            </Stack>}
           />
         ) : (
           <Stack as="ul" gap={0} className="annual-fund-list">
@@ -98,16 +101,16 @@ export function AnnualFundsPage() {
               const dot = urgency(fund)
               return (
                 <li key={fund.plannedExpenseId} className={`annual-fund-row annual-fund-${dot.variant}`}>
-                  <Stack direction="horizontal" align="center" gap={3}>
+                  <Stack direction="horizontal" align="start" gap={3}>
                     <StatusDot variant={dot.variant} label={dot.label} />
                     <Stack gap={0} className="annual-fund-main">
-                      <Text weight="semibold">{fund.name}{fund.overdue ? ' · Overdue' : ''}</Text>
-                      <Text type="supporting">{fund.overdue ? `Overdue since ${formatDate(fund.nextDueDate)}` : `Due ${formatDate(fund.nextDueDate)} · ${monthsLeft(fund)}`}</Text>
+                      <Text weight="semibold">{fund.name}</Text>
+                      <Text type="supporting" className={fund.overdue ? 'annual-fund-late' : undefined}>{fund.overdue ? `Overdue since ${formatDate(fund.nextDueDate)}` : `Due ${formatDate(fund.nextDueDate)} · ${monthsLeft(fund)}`}</Text>
                       <Text type="supporting">{formatIdr(fund.amount)} per year{fund.alreadyPaidThisCycle > 0 ? ` · ${formatIdr(fund.alreadyPaidThisCycle)} paid` : ''}</Text>
                     </Stack>
                     <Stack gap={0} align="end" className="annual-fund-amount">
                       <Text weight="semibold">{formatIdr(fund.monthlySetAside)}</Text>
-                      <Text type="supporting">per month</Text>
+                      <Text type="supporting">to set aside monthly</Text>
                     </Stack>
                   </Stack>
                   <Stack direction="horizontal" align="center" gap={3} className="annual-fund-progress">

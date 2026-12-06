@@ -410,6 +410,8 @@ a:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
 .empty-icon { display: grid; width: 43px; height: 43px; place-items: center; margin-bottom: 11px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-soft); color: var(--green); }
 .empty-state > [aria-hidden="true"] { margin-bottom: 11px; }
 .empty-state .empty-icon { margin-bottom: 0; }
+/* The empty state's muted text colour otherwise bleeds into a primary button's label. */
+.empty-state .astryx-button.primary, .empty-state .astryx-button.primary * { color: var(--color-text-inverse); }
 .empty-state h3 { margin: 0; color: var(--ink-strong); font-size: var(--font-size-base); font-weight: 680; }
 .empty-state > div:nth-child(2) > div { max-width: 330px; margin: 5px 0 0; color: var(--muted); font-size: var(--font-size-sm); line-height: 1.55; }
 .empty-state > div:nth-child(3) { margin-top: 15px; }
@@ -1318,7 +1320,7 @@ a:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
 
 /* Reports */
 .reports-toolbar { flex-wrap: wrap; align-items: flex-end; margin-bottom: var(--spacing-3); }
-.reports-separate-switch { margin-inline-start: auto; align-self: center; }
+.reports-separate-switch { align-self: flex-end; align-items: center; min-height: var(--spacing-8); margin-inline-start: auto; }
 .reports-section { margin-top: var(--spacing-5); min-width: 0; }
 .reports-tiles { margin-top: var(--spacing-2); }
 .reports-tiles .stat-card { min-height: 0; gap: var(--spacing-0-5); }
@@ -1421,17 +1423,22 @@ a:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
 .annual-fund-row { padding: var(--spacing-4) 0; border-bottom: 1px solid var(--color-border); }
 .annual-fund-row:last-child { border-bottom: 0; }
 .annual-fund-main { flex: 1; min-width: 0; }
+.annual-fund-row .astryx-status-dot { align-self: flex-start; margin-top: var(--spacing-1-5); }
+.annual-fund-late { color: var(--rust); font-weight: var(--font-weight-semibold); }
 .annual-fund-amount { flex-shrink: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .annual-fund-progress { margin-top: var(--spacing-3); padding-left: var(--spacing-5); }
 .annual-fund-progress .app-progress-bar { flex: 1; min-width: 0; }
 .annual-fund-days { flex-shrink: 0; min-width: 5.5rem; text-align: right; font-variant-numeric: tabular-nums; }
+.annual-fund-stats { margin-bottom: var(--spacing-5); }
+.annual-fund-section .section-heading { align-items: flex-start; margin-bottom: var(--spacing-2); }
 .annual-fund-stats .stat-card { min-height: auto; }
 .annual-fund-stats .stat-card > strong { overflow-wrap: anywhere; }
 .annual-fund-stats .stat-card-primary { border-color: var(--color-border-green); background: var(--color-background-green); }
 .annual-fund-stats .stat-card-primary > strong { font-size: 28px; color: var(--color-text-green); }
 
 @media (max-width: 640px) {
-  .annual-fund-stats.three-stats { grid-template-columns: minmax(0, 1fr); gap: var(--spacing-2); }
+  .annual-fund-stats.three-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--spacing-2); }
+  .annual-fund-stats .stat-card-primary { grid-column: 1 / -1; }
   .annual-fund-progress { padding-left: 0; }
   .annual-fund-days { min-width: 4.5rem; }
 }

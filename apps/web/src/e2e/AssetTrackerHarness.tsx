@@ -18,6 +18,7 @@ import { CommitmentsPage } from '../features/commitments/CommitmentsPage'
 import { TransactionsPage } from '../features/transactions/TransactionsPage'
 import { ElectricityPage } from '../features/electricity/ElectricityPage'
 import { ReportsPage } from '../features/reports/ReportsPage'
+import { AnnualFundsPage } from '../features/annual-funds/AnnualFundsPage'
 import { AppShellChrome } from '../shared/components/AppShell'
 import { useAssetStore } from '../shared/state/asset-store'
 import { useBudgetStore } from '../shared/state/budget-store'
@@ -40,6 +41,8 @@ const initialPath = electricityTrackerE2E
       ? '/budget'
       : search.get('assets-seed-e2e') === '1'
         ? '/assets'
+      : search.get('annual-funds-e2e') !== null
+        ? '/annual-funds'
       : search.get('reports-e2e') === '1'
         ? '/reports'
       : search.get('dashboard-e2e') === '1'
@@ -79,6 +82,11 @@ function initializeHarness(): Promise<void> {
         for (const [index, [day, categoryId, amount, description]] of rows.entries()) {
           await budgetRepository.saveTransaction({ id: `e2e-cal-${index}`, description, categoryId, amount, date: `${month}-${String(day).padStart(2, '0')}` })
         }
+      }
+      // `annual-funds-e2e=seeded` adds yearly bills so the list has rows; plain `1` shows the empty state.
+      if (search.get('annual-funds-e2e') === 'seeded' && !existing.plannedExpenses.some((item) => item.id === 'e2e-yearly-insurance')) {
+        const yearly = (id: string, name: string, days: number, amount: number) => ({ id: `e2e-yearly-${id}`, name, categoryId: 'home', amount, dueDate: addDays(today, days), cadence: 'YEARLY' as const })
+        for (const expense of [yearly('insurance', 'Car insurance', -12, 4_800_000), yearly('tax', 'Vehicle tax', 45, 2_400_000), yearly('school', 'School fees', 160, 9_000_000), yearly('eid', 'Eid', 290, 6_000_000)]) await budgetRepository.savePlannedExpense(expense)
       }
       // Pushes Food & groceries past its allocation so the over-budget recovery flow can be exercised.
       if (search.get('over-budget-e2e') === '1' && !existing.transactions.some((item) => item.id === 'e2e-over-budget')) {
@@ -142,6 +150,7 @@ function AssetTrackerFlow() {
         <Route path="/commitments" element={<CommitmentsPage />} />
         <Route path="/activity" element={<TransactionsPage />} />
         <Route path="/reports" element={<ReportsPage />} />
+        <Route path="/annual-funds" element={<AnnualFundsPage />} />
         <Route path="/budget" element={workspaceE2E ? <BudgetPage /> : <Stack className="page-content"><BudgetPage /></Stack>} />
         <Route path="/settings" element={workspaceE2E ? <SettingsPage /> : <Stack className="page-content"><SettingsPage /></Stack>} />
         <Route path="/assets" element={<AssetsPage />} />
