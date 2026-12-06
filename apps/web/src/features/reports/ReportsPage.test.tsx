@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -50,7 +50,8 @@ describe('ReportsPage', () => {
   it('downloads a CSV of the transactions in range', async () => {
     const user = userEvent.setup()
     renderPage()
-    await user.click(screen.getByRole('button', { name: 'Transactions CSV' }))
+    await user.click(screen.getByRole('button', { name: 'Export' }))
+    await user.click(await screen.findByRole('menuitem', { name: /^Transactions\b.*One row/ }))
     await waitFor(() => expect(downloads).toHaveLength(1))
     expect(downloads[0]!.filename).toMatch(/^kinsen-transactions-csv-\d{4}-\d{2}-\d{2}\.csv$/)
     expect(downloads[0]!.blob.type).toBe('text/csv;charset=utf-8')
@@ -61,14 +62,21 @@ describe('ReportsPage', () => {
   it('downloads the report as a PDF', async () => {
     const user = userEvent.setup()
     renderPage()
-    await user.click(screen.getByRole('button', { name: 'Report PDF' }))
+    await user.click(screen.getByRole('button', { name: 'Export' }))
+    await user.click(await screen.findByRole('menuitem', { name: /Report summary/ }))
     await waitFor(() => expect(downloads).toHaveLength(1))
     expect(downloads[0]!.blob.type).toBe('application/pdf')
   })
 
-  it('lists the export actions in their own group', () => {
+  it('groups the export actions by format in one menu', async () => {
+    const user = userEvent.setup()
     renderPage()
-    const group = within(screen.getByRole('region', { name: 'Export' }))
-    expect(group.getAllByRole('button').map((button) => button.textContent)).toEqual(['Report PDF', 'Transactions PDF', 'Transactions CSV', 'Categories CSV'])
+    await user.click(screen.getByRole('button', { name: 'Export' }))
+    const names = (await screen.findAllByRole('menuitem')).map((item) => item.textContent ?? '')
+    expect(names).toHaveLength(4)
+    expect(names[0]).toMatch(/Report summary/)
+    expect(names[1]).toMatch(/Transactions list/)
+    expect(names[2]).toMatch(/^Transactions/)
+    expect(names[3]).toMatch(/Categories/)
   })
 })

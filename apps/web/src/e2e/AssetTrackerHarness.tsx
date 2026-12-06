@@ -17,6 +17,7 @@ import { CalendarPage } from '../features/calendar/CalendarPage'
 import { CommitmentsPage } from '../features/commitments/CommitmentsPage'
 import { TransactionsPage } from '../features/transactions/TransactionsPage'
 import { ElectricityPage } from '../features/electricity/ElectricityPage'
+import { ReportsPage } from '../features/reports/ReportsPage'
 import { AppShellChrome } from '../shared/components/AppShell'
 import { useAssetStore } from '../shared/state/asset-store'
 import { useBudgetStore } from '../shared/state/budget-store'
@@ -39,6 +40,8 @@ const initialPath = electricityTrackerE2E
       ? '/budget'
       : search.get('assets-seed-e2e') === '1'
         ? '/assets'
+      : search.get('reports-e2e') === '1'
+        ? '/reports'
       : search.get('dashboard-e2e') === '1'
         ? '/'
         : search.get('calendar-e2e') === '1'
@@ -138,6 +141,7 @@ function AssetTrackerFlow() {
         <Route path="/calendar" element={<CalendarPage />} />
         <Route path="/commitments" element={<CommitmentsPage />} />
         <Route path="/activity" element={<TransactionsPage />} />
+        <Route path="/reports" element={<ReportsPage />} />
         <Route path="/budget" element={workspaceE2E ? <BudgetPage /> : <Stack className="page-content"><BudgetPage /></Stack>} />
         <Route path="/settings" element={workspaceE2E ? <SettingsPage /> : <Stack className="page-content"><SettingsPage /></Stack>} />
         <Route path="/assets" element={<AssetsPage />} />
