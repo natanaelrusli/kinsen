@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm, type FieldPath } from 'react-hook-form'
 import { z } from 'zod'
@@ -46,10 +46,18 @@ export function PlannedExpenseForm({ open, initial = null, onClose }: PlannedExp
     cadence: initial?.cadence && initialCategoryMode === 'PERIOD' ? 'ONCE' : initial?.cadence ?? 'ONCE',
     endDate: initial?.endDate ?? period?.endDate ?? '',
   }
-  const { control, handleSubmit, watch, trigger, setValue } = useForm<PlannedExpenseFormValues>({
+  const { control, handleSubmit, watch, trigger, setValue, reset } = useForm<PlannedExpenseFormValues>({
     resolver: zodResolver(plannedExpenseSchema),
     defaultValues,
   })
+  // The form stays mounted while closed, so defaultValues only apply on first mount.
+  // Re-seed the fields each time the dialog opens or switches to a different commitment.
+  useEffect(() => {
+    if (!open) return
+    reset(defaultValues)
+    setSubmitError(null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initial])
   const cadence = watch('cadence')
   const categoryId = watch('categoryId')
   const categoryMode = eligibleCategories.find((category) => category.id === categoryId)?.mode

@@ -1487,3 +1487,18 @@ a:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
   .annual-fund-progress { padding-left: 0; }
   .annual-fund-days { min-width: 4.5rem; }
 }
+
+/* Mobile settings: iOS/Android-style grouped list that drills into one section per screen. */
+.settings-mobile-list { height: auto; }
+.settings-mobile-title { margin: 0; font-size: var(--font-size-3xl, var(--font-size-2xl)); }
+.settings-mobile-group-label { padding-inline: var(--spacing-4); color: var(--color-text-secondary); font-size: var(--font-size-sm); text-transform: uppercase; letter-spacing: .04em; }
+.settings-mobile-group { overflow: hidden; border: var(--border-width) solid var(--color-border); border-radius: var(--radius-container); background: var(--color-background-surface); }
+.settings-mobile-row { width: 100%; min-height: calc(var(--spacing-12) + var(--spacing-1)); height: auto; justify-content: flex-start; gap: var(--spacing-3); padding-block: var(--spacing-2); padding-inline: var(--spacing-4); border-radius: 0; text-align: start; }
+.settings-mobile-row + .settings-mobile-row { border-top: var(--border-width) solid var(--color-border); }
+.settings-mobile-row > span:first-child { min-width: 0; flex: 1; }
+.settings-row-tile { display: inline-flex; align-items: center; justify-content: center; width: var(--spacing-8); height: var(--spacing-8); border-radius: var(--radius-control); background: var(--color-accent-muted); color: var(--color-accent); }
+.settings-row-chevron { width: var(--spacing-4); height: var(--spacing-4); margin-inline-start: auto; color: var(--color-text-secondary); }
+.settings-mobile-detail { height: auto; }
+.settings-mobile-detail .settings-header { display: none; }
+.settings-back { align-self: flex-start; margin-inline-start: calc(var(--spacing-2) * -1); color: var(--color-accent); }
+.settings-mobile-detail .settings-detail { padding: var(--spacing-4); }
