@@ -12,7 +12,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { TopNav, TopNavHeading } from '@astryxdesign/core/TopNav'
 import { createStaticSource } from '@astryxdesign/core/Typeahead'
 import { UserButton, useAuth } from '@clerk/react'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { matchPath, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { ReminderNotifier } from '../../features/reminders/ReminderNotifier'
 import { useBudgetStore } from '../state/budget-store'
@@ -154,6 +154,42 @@ const routeCommandSource = createStaticSource(routeCommands, {
 })
 const routeByCommandId = new Map(routeCommands.map((command) => [command.id, command.auxiliaryData.to]))
 
+/**
+ * Measures the active item inside a container and publishes its box as CSS variables
+ * (`--indicator-x/y/w/h`), so one pseudo-element indicator can glide between items.
+ * `ready` stays false until the first measurement so the indicator never animates in
+ * from the origin.
+ */
+function useSlidingIndicator<T extends HTMLElement>(activeKey: string | undefined, itemSelector: string) {
+  const containerRef = useRef<T>(null)
+  const [ready, setReady] = useState(false)
+
+  useLayoutEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+    const measure = () => {
+      const active = container.querySelector<HTMLElement>(itemSelector)
+      if (!active) {
+        container.style.removeProperty('--indicator-w')
+        setReady(false)
+        return
+      }
+      container.style.setProperty('--indicator-x', `${active.offsetLeft}px`)
+      container.style.setProperty('--indicator-y', `${active.offsetTop}px`)
+      container.style.setProperty('--indicator-w', `${active.offsetWidth}px`)
+      container.style.setProperty('--indicator-h', `${active.offsetHeight}px`)
+      setReady(true)
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(container)
+    return () => observer.disconnect()
+  }, [activeKey, itemSelector])
+
+  return { containerRef, ready }
+}
+
 function AppNavRail({
   activeSectionId,
   onSelect,
@@ -161,8 +197,9 @@ function AppNavRail({
   activeSectionId: string
   onSelect: (sectionId: string) => void
 }) {
+  const { containerRef, ready } = useSlidingIndicator<HTMLElement>(activeSectionId, '.app-nav-rail-item[data-active="true"]')
   return (
-    <Stack as="nav" className="app-nav-rail" gap={2} aria-label="Sections">
+    <Stack as="nav" ref={containerRef} className="app-nav-rail" data-indicator-ready={ready ? 'true' : undefined} gap={2} aria-label="Sections">
       {sidebarSections.map((section) => {
         const isActive = section.id === activeSectionId
         return (
@@ -230,12 +267,12 @@ function AppSidebarPane({ section }: { section: SidebarSection }) {
         onCollapseChange: handleCollapseChange,
       }}
       topContent={paneCollapsed ? undefined : (
-        <Stack gap={0} className="app-side-nav-heading">
+        <Stack key={section.id} gap={0} className="app-side-nav-heading">
           <Text type="large" weight="semibold" display="block">{section.title}</Text>
           <Text type="supporting" display="block">{section.subtitle}</Text>
         </Stack>
       )}>
-      <SideNavSection className="app-side-nav-section" title={section.title} isHeaderHidden>
+      <SideNavSection key={section.id} className="app-side-nav-section" title={section.title} isHeaderHidden>
         {sidebarSectionDestinations(section).map((destination) => (
           <SideNavItem
             key={destination.id}
@@ -303,6 +340,11 @@ function MobileNavigation() {
   const mobilePrimaryDestinations = useMemo(() => pinnedDestinations(mobileNavIds), [mobileNavIds])
   const mobileSecondaryDestinations = useMemo(() => destinations.filter((destination) => !mobilePrimaryDestinations.includes(destination)), [mobilePrimaryDestinations])
   const secondaryActive = mobileSecondaryDestinations.some((destination) => routeMatches(pathname, destination.to))
+  const activeNavKey = `${pathname}|${mobilePrimaryDestinations.map((destination) => destination.id).join(',')}`
+  const { containerRef: barRef, ready: indicatorReady } = useSlidingIndicator<HTMLElement>(
+    activeNavKey,
+    '.mobile-navigation-item[aria-current="page"], .mobile-navigation-more[data-active="true"]',
+  )
 
   useEffect(() => {
     setMoreOpen(false)
@@ -336,11 +378,12 @@ function MobileNavigation() {
     <Stack as="nav" ref={navigationRef} className="mobile-navigation" aria-label="Mobile navigation" gap={0}>
       {moreOpen && (
         <Stack as="section" id="mobile-more-navigation" className="mobile-more-navigation" gap={2} aria-label="More destinations">
-          {mobileSecondaryDestinations.map((destination) => (
+          {mobileSecondaryDestinations.map((destination, index) => (
             <Link
               key={destination.id}
               href={destination.to}
               className="mobile-more-link"
+              style={{ '--stagger': index } as CSSProperties}
               aria-current={routeMatches(pathname, destination.to) ? 'page' : undefined}>
               <Icon name={destination.icon} aria-hidden="true" />
               <Text>{destination.label}</Text>
@@ -348,7 +391,7 @@ function MobileNavigation() {
           ))}
         </Stack>
       )}
-      <Stack direction="horizontal" className="mobile-navigation-bar" gap={2}>
+      <Stack ref={barRef} direction="horizontal" className="mobile-navigation-bar" data-indicator-ready={indicatorReady ? 'true' : undefined} gap={2}>
         {mobilePrimaryDestinations.slice(0, mobileNavSplit).map((destination) => <MobileNavItem key={destination.id} destination={destination} pathname={pathname} />)}
         <IconButton
           label="New expense"
