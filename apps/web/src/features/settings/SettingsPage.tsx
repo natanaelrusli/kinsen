@@ -8,6 +8,7 @@ import type { KeyboardEvent } from 'react'
 import { useEffect, useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Icon, type IconName } from '../../shared/components/Icon'
+import { useIsMobile } from '../../shared/hooks/use-is-mobile'
 import { backdropStyleOptions, cheerToneOptions, colorModeOptions, cornerStyleOptions, dashboardSectionOptions, headingStyleOptions, maxMobileNavItems, moneyStyleOptions, sidebarWidthOptions, surfaceStyleOptions, themeColorOptions, useSettingsStore } from '../../shared/state/settings-store'
 import { ReminderSettings } from './ReminderSettings'
 import { DefaultAccountSettings, SpendingAverageSettings } from './ExpenseSettings'
@@ -73,6 +74,10 @@ function moveSwatchFocus(event: KeyboardEvent<HTMLButtonElement>) {
 export function SettingsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const category = categories.find((item) => item.value === searchParams.get('section')) ?? categories[0]!
+  const isMobile = useIsMobile()
+  // On phones Settings is a master-detail flow: a grouped list first, then one section per screen.
+  const showMobileList = isMobile && !categories.some((item) => item.value === searchParams.get('section'))
+  const showMobileDetail = isMobile && !showMobileList
   const headingRef = useRef<HTMLHeadingElement>(null)
   const previousCategory = useRef(category.value)
 
@@ -123,8 +128,54 @@ export function SettingsPage() {
   const selectedSurface = surfaceStyleOptions.find((option) => option.value === surfaceStyle) ?? surfaceStyleOptions[0]
   const modeLabel = colorMode === 'system' ? 'System' : colorMode === 'dark' ? 'Dark' : 'Light'
 
+  const openSection = (value: string) => {
+    const next = new URLSearchParams(searchParams)
+    next.set('section', value)
+    setSearchParams(next)
+  }
+  const closeSection = () => {
+    const next = new URLSearchParams(searchParams)
+    next.delete('section')
+    setSearchParams(next)
+  }
+  const rowIcon = (icon: IconName) => <Icon name={icon} aria-hidden="true" style={{ width: 'var(--spacing-5)', height: 'var(--spacing-5)' }} />
+  const chevron = <Icon name="chevron" aria-hidden="true" className="settings-row-chevron" />
+
+  if (showMobileList) {
+    return (
+      <Stack className="settings-page settings-mobile-list" gap={5}>
+        <Heading level={1} className="settings-mobile-title">Settings</Heading>
+        {categoryGroups.map((group) => (
+          <Stack key={group.heading} as="section" role="group" aria-label={group.heading} gap={2}>
+            <Text weight="semibold" className="settings-mobile-group-label">{group.heading}</Text>
+            <Stack className="settings-mobile-group" gap={0}>
+              {group.items.map((item) => (
+                <Button key={item.value} label={item.label} variant="ghost" className="settings-mobile-row"
+                  icon={<span className="settings-row-tile">{rowIcon(item.icon)}</span>} endContent={chevron}
+                  onClick={() => openSection(item.value)} />
+              ))}
+            </Stack>
+          </Stack>
+        ))}
+        {manageLinks.map((link) => (
+          <Stack key={link.href} as="section" role="group" aria-label={link.heading} gap={2}>
+            <Text weight="semibold" className="settings-mobile-group-label">{link.heading}</Text>
+            <Stack className="settings-mobile-group" gap={0}>
+              <Button label={link.label} variant="ghost" href={link.href} className="settings-mobile-row"
+                icon={<span className="settings-row-tile">{rowIcon(link.icon)}</span>} endContent={chevron} />
+            </Stack>
+          </Stack>
+        ))}
+      </Stack>
+    )
+  }
+
   return (
-    <Stack className="settings-page" gap={6}>
+    <Stack className={`settings-page${showMobileDetail ? ' settings-mobile-detail' : ''}`} gap={6}>
+      {showMobileDetail && (
+        <Button label="Settings" variant="ghost" className="settings-back" onClick={closeSection}
+          icon={<Icon name="arrow-left" aria-hidden="true" style={{ width: 'var(--spacing-5)', height: 'var(--spacing-5)' }} />} />
+      )}
       <Stack as="header" gap={2} className="settings-header">
         <Heading level={1}>Settings</Heading>
         <Text>Personalize your workspace, one detail at a time.</Text>
@@ -139,7 +190,7 @@ export function SettingsPage() {
       </Stack>
 
       <Stack className="settings-workspace">
-        <Stack as="nav" aria-label="Settings categories" className="settings-submenu" gap={2}>
+        {!showMobileDetail && <Stack as="nav" aria-label="Settings categories" className="settings-submenu" gap={2}>
           {categoryGroups.map((group) => (
             <Stack key={group.heading} as="div" role="group" aria-label={group.heading} className="settings-nav-group" gap={1}>
               <Text weight="semibold" className="settings-nav-label">{group.heading}</Text>
@@ -171,7 +222,7 @@ export function SettingsPage() {
               <Text type="supporting">{link.description}</Text>
             </Stack>
           ))}
-        </Stack>
+        </Stack>}
 
         <Stack as="section" className="settings-detail" aria-labelledby="settings-category-title" gap={6}>
           <Stack gap={2} className="settings-detail-heading">
