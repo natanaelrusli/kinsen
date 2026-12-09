@@ -6,7 +6,7 @@
 # Usage: scripts/update-prod.sh [--force]   (--force rebuilds even if already up to date)
 set -euo pipefail
 
-APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+APP_DIR="${APP_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 SITE=/etc/nginx/sites-available/kinsen
 UNIT=/etc/systemd/system/kinsen-api.service
 cd "$APP_DIR"
@@ -29,7 +29,8 @@ else
 fi
 
 before=$(git rev-parse HEAD)
-git pull --ff-only
+# VPSCTL_NO_PULL=1: vpsctl already checked out the exact tag to deploy; do not move HEAD.
+[[ -n ${VPSCTL_NO_PULL:-} ]] || git pull --ff-only
 after=$(git rev-parse HEAD)
 
 if [[ $before == "$after" && ${1:-} != "--force" ]]; then
