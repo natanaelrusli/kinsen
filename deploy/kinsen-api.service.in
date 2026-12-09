@@ -7,6 +7,7 @@ Type=simple
 User=@USER@
 WorkingDirectory=@APP_DIR@/apps/api
 Environment=NODE_ENV=production
+Environment=NODE_OPTIONS=--max-semi-space-size=1 --single-threaded --v8-pool-size=0 --no-opt --max-old-space-size=48
 Environment=HOST=127.0.0.1
 Environment=PORT=@API_PORT@
 Environment=DATABASE_PATH=@DATA_DIR@/kinsen.sqlite

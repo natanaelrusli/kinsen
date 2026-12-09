@@ -1,4 +1,4 @@
-import { clerkClient, clerkMiddleware, getAuth } from '@clerk/express'
+import { banClerkUser, clerkLiteMiddleware, clerkLiteUserId } from './clerk-lite.js'
 import express, { type ErrorRequestHandler, type Express, type Request, type RequestHandler, type Response } from 'express'
 import { ZodError, z } from 'zod'
 import { goldPriceSources } from '@kinsen/budget-domain'
@@ -18,16 +18,14 @@ export type ApiAccountActions = {
 }
 
 const clerkAccountActions: ApiAccountActions = {
-  deactivateUser: async (userId) => { await clerkClient.users.banUser(userId) },
+  deactivateUser: banClerkUser,
 }
 
 
 function clerkAuthProvider(): ApiAuthProvider {
   return {
-    middleware: clerkMiddleware({
-      publishableKey: process.env.CLERK_PUBLISHABLE_KEY ?? process.env.VITE_CLERK_PUBLISHABLE_KEY,
-    }),
-    getUserId: (request) => getAuth(request).userId,
+    middleware: clerkLiteMiddleware(process.env.CLERK_PUBLISHABLE_KEY ?? process.env.VITE_CLERK_PUBLISHABLE_KEY),
+    getUserId: clerkLiteUserId,
   }
 }
 export function createApiApp(
