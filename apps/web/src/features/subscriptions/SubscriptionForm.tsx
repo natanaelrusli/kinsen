@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@astryxdesign/core/Button'
 import { Stack } from '@astryxdesign/core/Stack'
@@ -13,6 +14,7 @@ import { AstryxDateField, AstryxSelectField, AstryxTextField, CurrencyAmountFiel
 import { Icon } from '../../shared/components/Icon'
 import { formatIdr } from '../../shared/format/money'
 import { useBudgetStore } from '../../shared/state/budget-store'
+import { useAssetStore } from '../../shared/state/asset-store'
 import { randomUUID } from '../../shared/format/id'
 
 const providers = ['Netflix', 'PlayStation Plus', 'Disney+', 'Spotify', 'YouTube Premium', 'iCloud', 'ChatGPT', 'Custom']
@@ -26,11 +28,12 @@ const subscriptionSchema = z.object({
   renewal: z.string().refine((value) => {
     try { parseDateOnly(value); return true } catch { return false }
   }, 'Enter the next renewal date.'),
+  paidFromAssetId: z.string(),
 })
 
 type SubscriptionFormValues = z.infer<typeof subscriptionSchema>
 
-const defaultValues: SubscriptionFormValues = { provider: 'Netflix', name: 'Netflix', price: 0, cadence: 'MONTHLY', renewal: '' }
+const defaultValues: SubscriptionFormValues = { provider: 'Netflix', name: 'Netflix', price: 0, cadence: 'MONTHLY', renewal: '', paidFromAssetId: '' }
 
 type SubscriptionFormProps = {
   open: boolean
@@ -49,11 +52,15 @@ export function SubscriptionForm({ open, onClose, onSave }: SubscriptionFormProp
   const { control, handleSubmit, reset, setValue, watch } = useForm<SubscriptionFormValues>({ resolver: zodResolver(subscriptionSchema), defaultValues })
   const [price, cadence] = watch(['price', 'cadence'])
   const navigate = useNavigate()
+  const accounts = useAssetStore((state) => state.data.assets).filter((asset) => asset.balanceMode === 'LEDGER' && !asset.archivedAt)
+  const initializeAssets = useAssetStore((state) => state.initialize)
+  const assetStatus = useAssetStore((state) => state.status)
+  useEffect(() => { if (open && assetStatus === 'idle') void initializeAssets() }, [open, assetStatus, initializeAssets])
 
   const onSubmit = handleSubmit((values) => {
     if (!category) return
     onSave({
-      id: randomUUID(), name: values.name.trim(), providerId: values.provider.toLowerCase().replaceAll(' ', '-'), plan: '', notes: '', status: 'ACTIVE', reminderDays: 3,
+      id: randomUUID(), name: values.name.trim(), providerId: values.provider.toLowerCase().replaceAll(' ', '-'), plan: '', notes: '', status: 'ACTIVE', reminderDays: 3, ...(values.paidFromAssetId && { paidFromAssetId: values.paidFromAssetId }),
       segments: [{ id: randomUUID(), categoryId: category.id, dueDate: values.renewal, cadence: values.cadence, grossAmountIdr: values.price, myShareIdr: values.price }],
     })
     reset(defaultValues)
@@ -84,6 +91,7 @@ export function SubscriptionForm({ open, onClose, onSave }: SubscriptionFormProp
           </SegmentedControl>
         )} />
         <AstryxDateField control={control} name="renewal" label="Next renewal" className="field" />
+        {accounts.length > 0 && <AstryxSelectField control={control} name="paidFromAssetId" label="Paid from" description="Optional. Pre-selected when you record a payment." options={[{ value: '', label: 'No account' }, ...accounts.map((asset) => ({ value: asset.id, label: `${asset.name} · ${asset.institution}` }))]} className="field" />}
         <p className="subscription-cost-preview" aria-live="polite">{costPreview(price, cadence)}</p>
       </DialogFormSection>
     </DialogForm>

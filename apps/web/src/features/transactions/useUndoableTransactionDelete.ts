@@ -26,7 +26,8 @@ export function useUndoableTransactionDelete(runMutation: RunMutation) {
       await initializeAssets()
       const assetState = useAssetStore.getState()
       if (assetState.status !== 'ready') throw new Error(assetState.error ?? 'The linked cash account could not be loaded.')
-      const paidFromAssetId = assetState.data.assetEntries.find((entry) => entry.budgetTransactionId === transaction.id && entry.kind === 'DEBIT')?.assetId ?? null
+      const paidFromAssetId = assetState.data.assetEntries.find((entry) => entry.budgetTransactionId === transaction.id && entry.kind === 'DEBIT')?.assetId
+        ?? assetState.data.liabilityEntries.find((entry) => entry.budgetTransactionId === transaction.id && entry.kind === 'CHARGE')?.liabilityId ?? null
       await runMutation((useCases) => useCases.deleteTransaction(transaction.id))
       setUndoTransaction(transaction)
       setUndoPaidFromAssetId(paidFromAssetId)

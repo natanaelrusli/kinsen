@@ -25,7 +25,7 @@ export function TransactionFormSheet(props: TransactionFormProps) {
   const { open, onClose } = props
   const {
     control, onSubmit, validationIssues, validationAttempt, submitError, saving, assetStatus, isDirty, period, today,
-    categories, categoryRemaining, canMakeDefault, makeDefault, setMakeDefault, eligibleOccurrences, paidFromAssets, title, submitLabel, isSubmitDisabled, linkedOccurrenceChanged, categoryCreated, applyNotification, initial,
+    categories, categoryRemaining, canMakeDefault, makeDefault, setMakeDefault, eligibleOccurrences, paidFromAssets, creditCards, title, submitLabel, isSubmitDisabled, linkedOccurrenceChanged, categoryCreated, applyNotification, initial,
   } = useTransactionForm(props)
   const [showMore, setShowMore] = useState(false)
   const errorRef = useRef<HTMLElement | null>(null)
@@ -85,7 +85,7 @@ export function TransactionFormSheet(props: TransactionFormProps) {
 
         <MobileDateField control={control} name="date" label="Date" today={today as DateOnly | ''} min={period?.startDate} max={period?.endDate} />
 
-        {paidFromAssets.length > 0 && (
+        {(paidFromAssets.length > 0 || creditCards.length > 0) && (
           <AstryxSelectField
             control={control}
             name="paidFromAssetId"
@@ -93,6 +93,7 @@ export function TransactionFormSheet(props: TransactionFormProps) {
             isOptional
             options={[
               { value: '', label: 'Not linked to a tracked account' },
+              ...creditCards.map((card) => ({ value: card.id, label: `${card.name} · credit card` })),
               ...paidFromAssets.map((asset) => ({ value: asset.id, label: `${asset.name} · ${asset.institution}` })),
             ]}
             className="field"

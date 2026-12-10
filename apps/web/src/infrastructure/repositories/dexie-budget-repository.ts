@@ -243,7 +243,14 @@ export class DexieBudgetRepository implements BudgetRepository, AssetRepository,
       async () => {
         const data = await this.readAssetData()
         const oldLinkedEntries = data.assetEntries.filter((entry) => entry.budgetTransactionId === transaction.id)
-        const linkedAssetId = paidFromAssetId === undefined ? oldLinkedEntries[0]?.assetId : paidFromAssetId ?? undefined
+        const oldCharges = data.liabilityEntries.filter((entry) => entry.budgetTransactionId === transaction.id)
+        // A credit card id in paidFromAssetId books a CHARGE on that card instead of a cash DEBIT.
+        const card = paidFromAssetId ? data.liabilities.find((item) => item.id === paidFromAssetId) : undefined
+        if (card && (card.type !== 'CREDIT_CARD' || card.archivedAt)) throw new Error('Choose an active credit card for Paid from.')
+        const linkedAssetId = card ? undefined : paidFromAssetId === undefined ? (oldCharges.length ? undefined : oldLinkedEntries[0]?.assetId) : paidFromAssetId ?? undefined
+        const keepCharge = paidFromAssetId === undefined ? oldCharges[0]?.liabilityId : card?.id
+        const nextCharges = data.liabilityEntries.filter((entry) => entry.budgetTransactionId !== transaction.id)
+        if (keepCharge) nextCharges.push({ id: `liability-entry-${randomUUID()}`, liabilityId: keepCharge, date: transaction.date, kind: 'CHARGE', amountMinor: transaction.amount, budgetTransactionId: transaction.id, note: transaction.description })
         const remainingEntries = data.assetEntries.filter((entry) => entry.budgetTransactionId !== transaction.id)
         const nextEntries = [...remainingEntries]
         if (linkedAssetId) {
@@ -263,19 +270,22 @@ export class DexieBudgetRepository implements BudgetRepository, AssetRepository,
             note: transaction.description,
           })
         }
-        validateAssetData({ ...data, assetEntries: nextEntries })
+        validateAssetData({ ...data, assetEntries: nextEntries, liabilityEntries: nextCharges })
         await this.db.transactions.put(transaction)
         await this.db.assetEntries.where('budgetTransactionId').equals(transaction.id).delete()
         if (linkedAssetId) await this.db.assetEntries.add(nextEntries[nextEntries.length - 1]!)
+        await this.db.liabilityEntries.filter((entry) => entry.budgetTransactionId === transaction.id).delete()
+        if (keepCharge) await this.db.liabilityEntries.add(nextCharges[nextCharges.length - 1]!)
         await this.db.pendingOperations.add({ kind: 'SAVE_TRANSACTION', transaction, createdAt: Date.now() })
       },
     )
   }
 
   async deleteTransaction(id: string): Promise<void> {
-    await this.db.transaction('rw', this.db.transactions, this.db.pendingOperations, this.db.assetEntries, async () => {
+    await this.db.transaction('rw', this.db.transactions, this.db.pendingOperations, this.db.assetEntries, this.db.liabilityEntries, async () => {
       await this.db.transactions.delete(id)
       await this.db.assetEntries.where('budgetTransactionId').equals(id).delete()
+      await this.db.liabilityEntries.filter((entry) => entry.budgetTransactionId === id).delete()
       await this.db.pendingOperations.add({ kind: 'DELETE_TRANSACTION', id, createdAt: Date.now() })
     })
   }

@@ -45,6 +45,10 @@ const destinations: Destination[] = [
   { id: 'reports', to: '/reports', label: 'Reports', icon: 'activity', keywords: ['export', 'csv', 'pdf', 'summary', 'spending'] },
   { id: 'assets', to: '/assets', label: 'Assets', icon: 'assets', keywords: ['accounts', 'net worth'] },
   { id: 'electricity', to: '/electricity', label: 'PLN Token Tracker', icon: 'electricity', keywords: ['pln', 'token', 'electricity', 'meter', 'kwh'] },
+  { id: 'split-bill', to: '/split-bill', label: 'Split bill', icon: 'wallet', keywords: ['share', 'friends', 'dinner', 'tip', 'tax'] },
+  { id: 'loan-calculator', to: '/loan-calculator', label: 'Loan calculator', icon: 'assets', keywords: ['installment', 'cicilan', 'interest', 'kpr', 'mortgage'] },
+  { id: 'installment-simulation', to: '/installment-simulation', label: 'Simulasi cicilan', icon: 'commitments', keywords: ['installment', 'cicilan', 'kredit', 'paylater', 'dp', 'tenor'] },
+  { id: 'savings-goal', to: '/savings-goal', label: 'Savings goal', icon: 'wallet', keywords: ['target', 'save', 'goal', 'tabungan'] },
   { id: 'budget', to: '/budget', label: 'Budget settings', icon: 'wallet', keywords: ['budget', 'categories']},
   { id: 'settings', to: '/settings', label: 'Settings', icon: 'settings', keywords: ['preferences', 'appearance'] },
   { id: 'account', to: '/account', label: 'Account settings', icon: 'account', keywords: ['profile', 'account'] },
@@ -112,7 +116,7 @@ type SidebarSection = {
 const sidebarSections: [SidebarSection, ...SidebarSection[]] = [
   { id: 'overview', title: 'Overview', subtitle: 'Daily plan and review', icon: 'overview', destinationIds: ['overview', 'calendar', 'commitments', 'subscriptions', 'annual-funds', 'activity', 'reports'] },
   { id: 'portfolio', title: 'Portfolio', subtitle: 'Accounts and net worth', icon: 'assets', destinationIds: ['assets'] },
-  { id: 'apps', title: 'Apps', subtitle: 'Extra tools', icon: 'electricity', destinationIds: ['electricity'] },
+  { id: 'apps', title: 'Apps', subtitle: 'Extra tools', icon: 'electricity', destinationIds: ['electricity', 'split-bill', 'loan-calculator', 'installment-simulation', 'savings-goal'] },
   { id: 'manage', title: 'Manage', subtitle: 'Preferences and settings', icon: 'settings', destinationIds: ['settings', 'budget'] },
 ]
 

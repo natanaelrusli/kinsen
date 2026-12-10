@@ -38,10 +38,11 @@ export type TransactionFormProps = {
   initial?: Transaction | null
   initialDate?: DateOnly
   linkedOccurrence?: { plannedExpenseId: string; dueDate: DateOnly } | null
+  prefill?: { description: string; amount: number; paidFromAssetId?: string } | null
   onClose: () => void
 }
 
-export function useTransactionForm({ open, initial = null, initialDate, linkedOccurrence = null, onClose }: TransactionFormProps) {
+export function useTransactionForm({ open, initial = null, initialDate, linkedOccurrence = null, prefill = null, onClose }: TransactionFormProps) {
   const snapshot = useBudgetStore((state) => state.snapshot)
   const overview = useBudgetStore((state) => state.overview)
   const runMutation = useBudgetStore((state) => state.runMutation)
@@ -52,7 +53,9 @@ export function useTransactionForm({ open, initial = null, initialDate, linkedOc
   const initializeAssets = useAssetStore((state) => state.initialize)
   const linkedAssetEntry = initial ? assetData.assetEntries.find((entry) => entry.budgetTransactionId === initial.id && entry.kind === 'DEBIT') : undefined
   const paidFromAssets = assetData.assets.filter((asset) => asset.balanceMode === 'LEDGER' && (!asset.archivedAt || asset.id === linkedAssetEntry?.assetId))
-  const paidFromAssetId = linkedAssetEntry?.assetId ?? ''
+  const linkedCharge = initial ? assetData.liabilityEntries.find((entry) => entry.budgetTransactionId === initial.id && entry.kind === 'CHARGE') : undefined
+  const creditCards = assetData.liabilities.filter((item) => item.type === 'CREDIT_CARD' && (!item.archivedAt || item.id === linkedCharge?.liabilityId))
+  const paidFromAssetId = linkedAssetEntry?.assetId ?? linkedCharge?.liabilityId ?? ''
   const preferredAccountId = useSettingsStore((state) => state.defaultPaidFromAssetId)
   // New expenses start on the user's default account, as long as it is still an active ledger account.
   const defaultPaidFromId = !initial && preferredAccountId && paidFromAssets.some((asset) => asset.id === preferredAccountId && !asset.archivedAt) ? preferredAccountId : ''
@@ -67,14 +70,14 @@ export function useTransactionForm({ open, initial = null, initialDate, linkedOc
   const today = overview?.today ?? period?.startDate ?? ''
   const matchingOccurrence = linkedOccurrence ? occurrences.find((item) => item.plannedExpenseId === linkedOccurrence.plannedExpenseId && item.dueDate === linkedOccurrence.dueDate) : undefined
   const defaultValues: TransactionFormValues = {
-    description: initial?.description ?? '',
+    description: initial?.description ?? prefill?.description ?? '',
     categoryId: initial?.categoryId ?? matchingOccurrence?.categoryId ?? snapshot?.categories[0]?.id ?? '',
-    amount: initial?.amount ?? matchingOccurrence?.outstandingAmount ?? 0,
+    amount: initial?.amount ?? matchingOccurrence?.outstandingAmount ?? prefill?.amount ?? 0,
     date: initial?.date ?? initialDate ?? today,
     commitmentKey: initial?.plannedExpenseId && initial.plannedOccurrenceDate
       ? `${initial.plannedExpenseId}|${initial.plannedOccurrenceDate}`
       : matchingOccurrence ? `${matchingOccurrence.plannedExpenseId}|${matchingOccurrence.dueDate}` : '',
-    paidFromAssetId: paidFromAssetId || defaultPaidFromId,
+    paidFromAssetId: paidFromAssetId || (prefill?.paidFromAssetId && paidFromAssets.some((a) => a.id === prefill.paidFromAssetId) ? prefill.paidFromAssetId : defaultPaidFromId),
   }
   const { control, handleSubmit, reset, setValue, getValues, formState: { errors, isDirty } } = useForm<TransactionFormValues>({
     resolver: zodResolver(transactionSchema),
@@ -86,7 +89,7 @@ export function useTransactionForm({ open, initial = null, initialDate, linkedOc
 
   const selectedAssetId = useWatch({ control, name: 'paidFromAssetId' })
   /** Offered whenever an account is picked that is not already the default. */
-  const canMakeDefault = Boolean(selectedAssetId) && selectedAssetId !== preferredAccountId
+  const canMakeDefault = Boolean(selectedAssetId) && selectedAssetId !== preferredAccountId && !creditCards.some((card) => card.id === selectedAssetId)
 
   useLayoutEffect(() => {
     if (!open) return
@@ -94,7 +97,7 @@ export function useTransactionForm({ open, initial = null, initialDate, linkedOc
     setSubmitError(null)
     setValidationAttempt(0)
     reset(defaultValues)
-  }, [open, initial, initialDate, linkedOccurrence?.plannedExpenseId, linkedOccurrence?.dueDate, paidFromAssetId, reset])
+  }, [open, initial, initialDate, linkedOccurrence?.plannedExpenseId, linkedOccurrence?.dueDate, prefill?.description, prefill?.amount, paidFromAssetId, reset])
 
   // Accounts load lazily; fill the default in once they arrive without wiping what the user already typed.
   useLayoutEffect(() => {
@@ -129,7 +132,7 @@ export function useTransactionForm({ open, initial = null, initialDate, linkedOc
     try {
       await runMutation((useCases) => useCases.saveTransaction(transaction, values.paidFromAssetId || null))
       if (makeDefault && values.paidFromAssetId) useSettingsStore.getState().setDefaultPaidFromAssetId(values.paidFromAssetId)
-      if (linkedAssetEntry || values.paidFromAssetId) void useAssetStore.getState().refresh().catch(() => undefined)
+      if (linkedAssetEntry || linkedCharge || values.paidFromAssetId) void useAssetStore.getState().refresh().catch(() => undefined)
       if (!initial) {
         // The celebration replaces the toast whenever it will actually be visible.
         if (!celebrationShowsFeedback(useSettingsStore.getState())) toast({ body: 'Expense added', uniqueID: 'expense-added' })
@@ -149,7 +152,7 @@ export function useTransactionForm({ open, initial = null, initialDate, linkedOc
 
   return {
     control, setValue, onSubmit, validationIssues, validationAttempt, submitError, saving, assetStatus, isDirty,
-    initial, period, today, categories, categoryRemaining, canMakeDefault, makeDefault, setMakeDefault, eligibleOccurrences, paidFromAssets,
+    initial, period, today, categories, categoryRemaining, canMakeDefault, makeDefault, setMakeDefault, eligibleOccurrences, paidFromAssets, creditCards,
     title: initial ? 'Edit expense' : 'Add expense',
     submitLabel: assetStatus === 'loading' && initial ? 'Loading accounts…' : 'Save expense',
     isSubmitDisabled: Boolean(initial && assetStatus !== 'ready'),
