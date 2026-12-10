@@ -22,6 +22,12 @@ Optional argument: `patch`, `minor`, `major`, or an explicit `vX.Y.Z` to overrid
 - Never use `git stash -u` or anything else that moves the user's untracked files.
 - If there is nothing to ship (clean tree, nothing ahead of `origin/main`), say so and stop.
 
+## 1b. Changelog
+
+Add an entry for the new version at the top of `apps/web/src/features/changelog/changelog.ts`
+(version, date, short title, user-facing changes) so it is part of the same commit. The sidebar
+version link and the Changelog page read from it.
+
 ## 2. Verify
 
 Run from the repo root, and fix or stop on failure:

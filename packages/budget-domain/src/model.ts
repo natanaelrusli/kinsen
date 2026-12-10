@@ -98,6 +98,8 @@ export interface Subscription {
   id: string
   name: string
   providerId: string
+  /** Icon found for the service name, stored as a data URL so it works offline. */
+  logoUrl?: string
   plan: string
   notes: string
   status: 'ACTIVE' | 'PAUSED' | 'CANCELLED'

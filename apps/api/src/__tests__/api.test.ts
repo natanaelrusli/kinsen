@@ -445,3 +445,16 @@ describe('protected gold prices API', () => {
     expect(response.body).toEqual({ error: { code, message } })
   })
 })
+
+describe('protected subscription logo API', () => {
+  it('requires sign-in, validates the name and returns the logo', async () => {
+    const find = vi.fn().mockResolvedValueOnce({ domain: 'netflix.com', dataUrl: 'data:image/png;base64,AAAA' }).mockResolvedValue(null)
+    app = createApiApp(new SqliteBudgetRepository(database), testAuth, undefined, undefined, { find })
+    await request(app).get('/api/subscription-logo?name=Netflix').set('x-test-user', 'anonymous').expect(401)
+    await request(app).get('/api/subscription-logo').expect(400)
+    expect(find).not.toHaveBeenCalled()
+    const found = await request(app).get('/api/subscription-logo?name=Netflix').expect(200)
+    expect(found.body).toEqual({ domain: 'netflix.com', dataUrl: 'data:image/png;base64,AAAA' })
+    await request(app).get('/api/subscription-logo?name=Nothing').expect(404)
+  })
+})

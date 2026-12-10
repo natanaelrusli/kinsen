@@ -1,0 +1,110 @@
+export type ChangeKind = 'new' | 'improved' | 'fixed'
+
+export type Release = {
+  version: string
+  date: string
+  title: string
+  changes: { kind: ChangeKind; text: string }[]
+}
+
+/**
+ * Newest first. Add an entry here whenever a release is tagged; the page marks
+ * the entry matching the running build as "Current".
+ */
+export const releases: Release[] = [
+  { version: 'v1.27.0', date: '2026-12-10', title: 'Subscription logos and changelog', changes: [
+    { kind: 'new', text: 'Subscriptions now show the service logo, found automatically from the name you type.' },
+    { kind: 'new', text: 'What’s new page, opened from the version at the bottom left of the sidebar.' },
+  ] },
+  { version: 'v1.26.0', date: '2026-12-10', title: 'Subscription payments and calculators', changes: [
+    { kind: 'new', text: 'Record a subscription payment straight from its row, pre-filled with the amount and account.' },
+    { kind: 'new', text: 'Credit card charges and extra calculator apps under Apps.' },
+  ] },
+  { version: 'v1.25.0', date: '2026-12-10', title: 'Safe-to-spend follows your cash', changes: [
+    { kind: 'improved', text: 'Safe-to-spend is capped by the cash you keep for daily use.' },
+    { kind: 'improved', text: 'Icon-only mobile navigation with a contextual add button.' },
+  ] },
+  { version: 'v1.24.0', date: '2026-12-10', title: 'Sync across devices', changes: [
+    { kind: 'new', text: 'Subscriptions, preferences and bank-email settings now sync between your devices.' },
+  ] },
+  { version: 'v1.23.0', date: '2026-12-09', title: 'Lighter server', changes: [
+    { kind: 'improved', text: 'The API uses much less memory.' },
+  ] },
+  { version: 'v1.22.0', date: '2026-12-08', title: 'Mobile settings list', changes: [
+    { kind: 'improved', text: 'Settings on mobile are a grouped list you drill into.' },
+    { kind: 'fixed', text: 'Editing a commitment now keeps its saved values.' },
+  ] },
+  { version: 'v1.21.0', date: '2026-12-08', title: 'Smoother navigation', changes: [
+    { kind: 'improved', text: 'Sliding indicators and small animations in the sidebar and mobile bar.' },
+  ] },
+  { version: 'v1.20.1', date: '2026-12-06', title: 'Annual funds polish', changes: [
+    { kind: 'improved', text: 'Annual funds page redesigned.' },
+    { kind: 'fixed', text: 'Primary buttons in empty states are readable; Reports toolbar aligned.' },
+  ] },
+  { version: 'v1.20.0', date: '2026-12-06', title: 'Reports redesign', changes: [
+    { kind: 'improved', text: 'Reports has an export menu and a top-5 category pulse.' },
+  ] },
+  { version: 'v1.19.0', date: '2026-12-05', title: 'Floating mobile bar', changes: [
+    { kind: 'new', text: 'Liquid-glass floating navigation bar on mobile.' },
+  ] },
+  { version: 'v1.18.0', date: '2026-12-05', title: 'Commitment display options', changes: [
+    { kind: 'new', text: 'Choose whether commitments count in Overview averages and Reports.' },
+  ] },
+  { version: 'v1.17.1', date: '2026-12-05', title: 'Chart and style fixes', changes: [
+    { kind: 'fixed', text: 'PLN chart axis labels, invalid-save toast and shared category colors.' },
+  ] },
+  { version: 'v1.17.0', date: '2026-12-04', title: 'Cold money', changes: [
+    { kind: 'new', text: 'Unassigned budget is tracked as cold money.' },
+    { kind: 'new', text: 'The build version appears in Account settings.' },
+  ] },
+  { version: 'v1.16.0', date: '2026-12-03', title: 'Export PDF from Activity', changes: [
+    { kind: 'new', text: 'Export Activity to PDF with a dialog of options.' },
+    { kind: 'fixed', text: 'Dashboard subscriptions and search focus.' },
+  ] },
+  { version: 'v1.15.0', date: '2026-12-03', title: 'PLN sync and annual funds', changes: [
+    { kind: 'new', text: 'PLN token readings sync across devices.' },
+    { kind: 'improved', text: 'Annual funds page redesigned.' },
+  ] },
+  { version: 'v1.14.0', date: '2026-12-03', title: 'Reminders and backup', changes: [
+    { kind: 'new', text: 'Reminders, backup and restore, bank paste import and annual funds.' },
+    { kind: 'new', text: 'Estimated PLN balance.' },
+  ] },
+  { version: 'v1.13.0', date: '2026-12-03', title: 'Mobile-first expense form', changes: [
+    { kind: 'improved', text: 'Faster expense form with category budgets and a default account switch.' },
+  ] },
+  { version: 'v1.12.0', date: '2026-12-02', title: 'Health gauge zones', changes: [
+    { kind: 'new', text: 'Zoned health gauge, weekday/weekend averages and a default paid-from account.' },
+  ] },
+  { version: 'v1.11.0', date: '2026-12-02', title: 'Streak card', changes: [
+    { kind: 'new', text: 'Streak card with health gauge and a safe-to-spend explainer.' },
+  ] },
+  { version: 'v1.10.0', date: '2026-12-01', title: 'Reports', changes: [
+    { kind: 'new', text: 'Reports page with PDF and CSV export.' },
+  ] },
+  { version: 'v1.9.0', date: '2026-12-01', title: 'Apps menu', changes: [
+    { kind: 'new', text: 'Apps menu for the PLN tracker; Budget moved under Manage.' },
+  ] },
+  { version: 'v1.8.0', date: '2026-12-01', title: 'PDF export and filters', changes: [
+    { kind: 'new', text: 'PDF export, Activity day dividers and filters, grouped settings.' },
+  ] },
+  { version: 'v1.7.0', date: '2026-12-01', title: 'Asset sync', changes: [
+    { kind: 'new', text: 'Assets and liabilities sync across devices.' },
+    { kind: 'improved', text: 'Activity lists newest first with date and time.' },
+  ] },
+  { version: 'v1.6.0', date: '2026-11-30', title: 'Asset charts', changes: [
+    { kind: 'new', text: 'Asset charts and an insights section.' },
+  ] },
+  { version: 'v1.5.0', date: '2026-11-30', title: 'Calendar redesign', changes: [
+    { kind: 'improved', text: 'Animated calendar day sheet and a simpler budget setup.' },
+    { kind: 'fixed', text: 'Over-budget flow and per-category over-budget handling.' },
+  ] },
+  { version: 'v1.4.0', date: '2026-11-30', title: 'Safer sync', changes: [
+    { kind: 'improved', text: 'The server copy is always read, and unsynced local changes are confirmed first.' },
+  ] },
+  { version: 'v1.3.0', date: '2026-11-29', title: 'Custom mobile bar', changes: [
+    { kind: 'new', text: 'Configurable, drag-and-drop mobile bottom bar.' },
+  ] },
+  { version: 'v1.2.0', date: '2026-11-29', title: 'Spending overview', changes: [
+    { kind: 'new', text: 'Spending overview section on the dashboard.' },
+  ] },
+]

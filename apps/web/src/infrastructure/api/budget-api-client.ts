@@ -46,6 +46,10 @@ export class BudgetApiClient {
     return this.request(`/sync/${key}`, { method: 'PUT', body: JSON.stringify({ baseRevision, data }) })
   }
 
+  findSubscriptionLogo(name: string, signal?: AbortSignal): Promise<{ domain: string; dataUrl: string }> {
+    return this.request('/subscription-logo?name=' + encodeURIComponent(name), { signal })
+  }
+
   getGoldPrices(source: GoldPriceSource, signal?: AbortSignal): Promise<GoldPriceResponse> {
     return this.request('/gold-prices?source=' + encodeURIComponent(source), { signal })
   }

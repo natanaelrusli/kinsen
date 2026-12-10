@@ -16,6 +16,7 @@ import { formatIdr } from '../../shared/format/money'
 import { useBudgetStore } from '../../shared/state/budget-store'
 import { useAssetStore } from '../../shared/state/asset-store'
 import { randomUUID } from '../../shared/format/id'
+import { SubscriptionLogo, useSubscriptionLogoLookup } from './subscription-logo'
 
 const providers = ['Netflix', 'PlayStation Plus', 'Disney+', 'Spotify', 'YouTube Premium', 'iCloud', 'ChatGPT', 'Custom']
 const cadences = [{ value: 'MONTHLY', label: 'Monthly', perYear: 12 }, { value: 'QUARTERLY', label: 'Quarterly', perYear: 4 }, { value: 'YEARLY', label: 'Yearly', perYear: 1 }] as const
@@ -50,7 +51,8 @@ function costPreview(price: number, cadence: SubscriptionFormValues['cadence']) 
 export function SubscriptionForm({ open, onClose, onSave }: SubscriptionFormProps) {
   const category = useBudgetStore((state) => state.snapshot?.categories.find((item) => item.mode === 'SCHEDULED'))
   const { control, handleSubmit, reset, setValue, watch } = useForm<SubscriptionFormValues>({ resolver: zodResolver(subscriptionSchema), defaultValues })
-  const [price, cadence] = watch(['price', 'cadence'])
+  const [price, cadence, name] = watch(['price', 'cadence', 'name'])
+  const { logo, searching } = useSubscriptionLogoLookup(name, open)
   const navigate = useNavigate()
   const accounts = useAssetStore((state) => state.data.assets).filter((asset) => asset.balanceMode === 'LEDGER' && !asset.archivedAt)
   const initializeAssets = useAssetStore((state) => state.initialize)
@@ -60,7 +62,7 @@ export function SubscriptionForm({ open, onClose, onSave }: SubscriptionFormProp
   const onSubmit = handleSubmit((values) => {
     if (!category) return
     onSave({
-      id: randomUUID(), name: values.name.trim(), providerId: values.provider.toLowerCase().replaceAll(' ', '-'), plan: '', notes: '', status: 'ACTIVE', reminderDays: 3, ...(values.paidFromAssetId && { paidFromAssetId: values.paidFromAssetId }),
+      id: randomUUID(), name: values.name.trim(), providerId: values.provider.toLowerCase().replaceAll(' ', '-'), ...(logo && { logoUrl: logo }), plan: '', notes: '', status: 'ACTIVE', reminderDays: 3, ...(values.paidFromAssetId && { paidFromAssetId: values.paidFromAssetId }),
       segments: [{ id: randomUUID(), categoryId: category.id, dueDate: values.renewal, cadence: values.cadence, grossAmountIdr: values.price, myShareIdr: values.price }],
     })
     reset(defaultValues)
@@ -83,6 +85,10 @@ export function SubscriptionForm({ open, onClose, onSave }: SubscriptionFormProp
           <AstryxSelectField control={control} name="provider" label="Service" options={providers.map((item) => ({ value: item, label: item }))} onValueChange={(value) => setValue('name', value === 'Custom' ? '' : value, { shouldValidate: value !== 'Custom' })} className="field" />
           <AstryxTextField control={control} name="name" label="Name" placeholder="e.g. Netflix Premium" autoComplete="off" maxLength={80} className="field" />
         </Grid>
+        {(logo || searching) && <p className="subscription-logo-preview" aria-live="polite">
+          {logo ? <SubscriptionLogo name={name} logoUrl={logo} /> : null}
+          <span>{logo ? 'Logo found from the name. It is saved with this subscription.' : 'Looking for a logo…'}</span>
+        </p>}
       </DialogFormSection>
       <DialogFormSection title="Billing" description="How often you are charged, and when the next charge lands.">
         <Controller control={control} name="cadence" render={({ field }) => (

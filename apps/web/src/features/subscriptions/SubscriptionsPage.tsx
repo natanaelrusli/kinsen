@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useQuickAdd } from '../../shared/state/quick-add-store'
 import { Button } from '@astryxdesign/core/Button'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
@@ -15,6 +15,7 @@ import { useBudgetStore } from '../../shared/state/budget-store'
 import { TransactionForm } from '../transactions/TransactionForm'
 import { SubscriptionForm } from './SubscriptionForm'
 import { useSubscriptionStore } from './subscription-store'
+import { lookupSubscriptionLogo, SubscriptionLogo } from './subscription-logo'
 
 const cadenceLabels = { WEEKLY: 'Weekly', MONTHLY: 'Monthly', QUARTERLY: 'Quarterly', YEARLY: 'Yearly' } as const
 const cyclesPerYear = { WEEKLY: 52, MONTHLY: 12, QUARTERLY: 4, YEARLY: 1 } as const
@@ -48,6 +49,24 @@ export function SubscriptionsPage() {
   const yearlyTotal = active.reduce((sum, { segment }) => segment ? sum + segment.myShareIdr * cyclesPerYear[segment.cadence] : sum, 0)
   const upcoming = active.find((row) => row.renewsOn)
 
+  // Subscriptions added before logos existed get theirs filled in quietly, once per name per session.
+  const missingLogos = subscriptions.filter((item) => !item.logoUrl).map((item) => item.name).join('\n')
+  useEffect(() => {
+    if (!missingLogos) return
+    let cancelled = false
+    void (async () => {
+      for (const name of missingLogos.split('\n')) {
+        const logo = await lookupSubscriptionLogo(name)
+        if (cancelled || !logo) continue
+        const current = useSubscriptionStore.getState()
+        if (current.subscriptions.some((item) => item.name === name && !item.logoUrl)) {
+          current.save(current.subscriptions.map((item) => item.name === name && !item.logoUrl ? { ...item, logoUrl: logo } : item))
+        }
+      }
+    })()
+    return () => { cancelled = true }
+  }, [missingLogos])
+
   if (status === 'loading') return <PageSkeleton variant="list" label="Loading your subscriptions" />
   if (status === 'error') return <LoadErrorState onRetry={() => void initialize()} />
 
@@ -71,7 +90,7 @@ export function SubscriptionsPage() {
         <Stack as="div" direction="horizontal" className="section-heading"><Stack as="div" style={{ display: 'block' }}><p className="eyebrow">RENEWAL SCHEDULE</p><h2>Your subscriptions</h2></Stack><span className="count-pill">{rows.length} {rows.length === 1 ? 'plan' : 'plans'}</span></Stack>
         {rows.length === 0 ? <EmptyState className="empty-state" icon={<span className="empty-icon"><Icon name="clock" size={23} /></span>} title="No subscriptions tracked" description="Add a plan like Netflix or iCloud to see when it renews and what it costs you each year." actions={<Button label="Add a subscription" className="button button-secondary" variant="secondary" type="button" onClick={openForm} icon={<Icon name="plus" size={17} />} />} /> : <Stack as="div" className="transaction-list" gap={0}>
           {rows.map(({ subscription, segment, paused, renewsOn }) => <article key={subscription.id} className={`transaction-row${paused ? ' is-paused' : ''}`}>
-            <span className="transaction-icon subscription-monogram" aria-hidden="true">{subscription.name.trim().charAt(0).toUpperCase()}</span>
+            <SubscriptionLogo name={subscription.name} logoUrl={subscription.logoUrl} />
             <Stack as="div" className="transaction-main">
               <strong>{subscription.name}</strong>
               <span>{segment ? cadenceLabels[segment.cadence] : 'No schedule'} <i aria-hidden="true">·</i> {paused ? 'Paused' : renewsOn ? `Renews ${formatDate(renewsOn, { day: 'numeric', month: 'short' })}, ${relativeDays(today, renewsOn)}` : 'No upcoming renewal'}</span>
