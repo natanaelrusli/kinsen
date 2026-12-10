@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useQuickAdd } from '../../shared/state/quick-add-store'
 import { Button } from '@astryxdesign/core/Button'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Stack } from '@astryxdesign/core/Stack'
@@ -54,6 +55,7 @@ export function SubscriptionsPage() {
   }
 
   const openForm = () => setFormOpen(true)
+  useQuickAdd('New subscription', openForm)
 
   return (
     <Stack as="div" gap={0}>

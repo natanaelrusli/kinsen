@@ -951,7 +951,8 @@ a:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
   .mobile-navigation-add:active { transform: scale(.9); box-shadow: 0 var(--spacing-0-5) var(--spacing-1-5) color-mix(in srgb, var(--color-text-accent) 30%, transparent); }
   .mobile-navigation-add svg { transition: transform .35s cubic-bezier(.34, 1.56, .64, 1); }
   .mobile-navigation-add:active svg { transform: rotate(90deg) scale(.9); }
-  .mobile-navigation-item svg { width: var(--spacing-5); height: var(--spacing-5); transition: transform .3s cubic-bezier(.34, 1.56, .64, 1); }
+  .mobile-navigation-bar > .mobile-navigation-item { flex: 1 1 0; width: auto; }
+  .mobile-navigation-item svg { width: var(--spacing-6); height: var(--spacing-6); transition: transform .3s cubic-bezier(.34, 1.56, .64, 1); }
   .mobile-navigation-item[aria-current="page"] svg, .mobile-navigation-item[data-active="true"] svg { animation: nav-icon-pop .45s cubic-bezier(.34, 1.56, .64, 1); }
   .mobile-navigation-more[aria-expanded="true"] svg { transform: rotate(90deg); animation: none; }
   .mobile-navigation-item .astryx-text { min-width: 0; color: inherit; font-size: inherit; line-height: inherit; overflow-wrap: normal; white-space: nowrap; }
@@ -1397,6 +1398,7 @@ a:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
 }
 
 /* Safe to spend explainer */
+.safe-card .safe-cash-limit { position: relative; z-index: 1; margin: 0 0 var(--spacing-2); font-size: var(--font-size-sm); }
 .safe-explainer { position: relative; z-index: 1; margin-bottom: var(--spacing-3); color: var(--color-text-inverse-secondary); text-decoration: underline; text-underline-offset: var(--spacing-1); }
 .safe-explainer-body { padding: var(--spacing-1) 0 var(--spacing-2); }
 .safe-explainer-rows { margin: 0; }

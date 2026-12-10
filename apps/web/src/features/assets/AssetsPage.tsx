@@ -1,6 +1,7 @@
 import { Button } from '@astryxdesign/core/Button'
 import { Stack } from '@astryxdesign/core/Stack'
 import { useEffect, useMemo, useState } from 'react'
+import { useQuickAdd } from '../../shared/state/quick-add-store'
 import type { AssetAccount, AssetData, AssetEntry, AssetValuation, DateOnly } from '@kinsen/budget-domain'
 import { calculateFinancialPosition, compareDates, deriveAssetValues } from '@kinsen/budget-domain'
 import { useAssetStore } from '../../shared/state/asset-store'
@@ -44,6 +45,7 @@ export function AssetsPage() {
   useEffect(() => { void initialize() }, [initialize])
   const today = localToday()
   const [assetDialog, setAssetDialog] = useState(false)
+  useQuickAdd('Add asset', () => setAssetDialog(true))
   const [valuationAsset, setValuationAsset] = useState<AssetAccount | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [transferOpen, setTransferOpen] = useState(false)

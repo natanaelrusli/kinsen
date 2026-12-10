@@ -2,6 +2,7 @@ import { Stack } from '@astryxdesign/core/Stack'
 import { Button } from '@astryxdesign/core/Button'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { useState } from 'react'
+import { useQuickAdd } from '../../shared/state/quick-add-store'
 import type { PlannedExpense, PlannedOccurrence } from '@kinsen/budget-domain'
 import { formatIdr } from '../../shared/format/money'
 import { Icon } from '../../shared/components/Icon'
@@ -20,6 +21,7 @@ export function CommitmentsPage() {
   const overview = useBudgetStore((state) => state.overview)
   const runMutation = useBudgetStore((state) => state.runMutation)
   const [formOpen, setFormOpen] = useState(false)
+  useQuickAdd('New commitment', () => { setEditing(null); setFormOpen(true) })
   const [editing, setEditing] = useState<PlannedExpense | null>(null)
   const [payingOccurrence, setPayingOccurrence] = useState<PlannedOccurrence | null>(null)
   const [confirmingExpense, setConfirmingExpense] = useState<PlannedExpense | null>(null)

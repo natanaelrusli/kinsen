@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { LinkProvider } from '@astryxdesign/core/Link'
 import { Link as RouterLink, MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { useQuickAdd } from '../state/quick-add-store'
 import { AppShell } from './AppShell'
 import { defaultPreferences, useSettingsStore } from '../state/settings-store'
 
@@ -252,12 +253,30 @@ describe('AppShell navigation', () => {
     )
 
     const navigation = within(screen.getByRole('navigation', { name: 'Mobile navigation' }))
-    const labels = navigation.getAllByRole('link').map((link) => link.textContent)
+    const labels = navigation.getAllByRole('link').map((link) => link.getAttribute('aria-label'))
     expect(labels).toEqual(['Overview', 'Activity', 'Assets'])
     const add = navigation.getByRole('button', { name: 'New expense' })
     const bar = add.parentElement!
     expect(Array.from(bar.children).indexOf(add)).toBe(2)
     expect(bar.children).toHaveLength(5)
+  })
+  it('lets a page turn the mobile add button into its own action', async () => {
+    const onAdd = vi.fn()
+    function Page() { useQuickAdd('New commitment', onAdd); return <h1>Commitments page</h1> }
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <LinkProvider component={RouterLink}>
+          <Routes>
+            <Route element={<AppShell />}>
+              <Route path="/" element={<Page />} />
+            </Route>
+          </Routes>
+        </LinkProvider>
+      </MemoryRouter>,
+    )
+    await user.click(within(screen.getByRole('navigation', { name: 'Mobile navigation' })).getByRole('button', { name: 'New commitment' }))
+    expect(onAdd).toHaveBeenCalledTimes(1)
   })
   it('shows the pages the user pinned to the mobile bar and moves the rest to More', async () => {
     const user = userEvent.setup()
@@ -275,7 +294,7 @@ describe('AppShell navigation', () => {
     )
 
     const navigation = within(screen.getByRole('navigation', { name: 'Mobile navigation' }))
-    expect(navigation.getAllByRole('link').map((link) => link.textContent)).toEqual(['Calendar', 'Subscriptions'])
+    expect(navigation.getAllByRole('link').map((link) => link.getAttribute('aria-label'))).toEqual(['Calendar', 'Subscriptions'])
     await user.click(navigation.getByRole('button', { name: 'More' }))
     const more = within(screen.getByRole('region', { name: 'More destinations' }))
     expect(more.getByRole('link', { name: 'Overview' })).toBeInTheDocument()

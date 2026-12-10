@@ -16,6 +16,7 @@ import type { TableColumn } from '@astryxdesign/core/Table'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { useEffect, useMemo, useState } from 'react'
+import { useQuickAdd } from '../../shared/state/quick-add-store'
 import type { DateOnly, ElectricityWarning, RefillSource, TokenObservation } from '@kinsen/budget-domain'
 import { calculateLifetimeMetrics, calculateMonthMetrics, parseIdrAmount, parseKwhToMilliKwh, sortElectricityHistory, validateElectricityHistory } from '@kinsen/budget-domain'
 import { parseDateOnly } from '@kinsen/budget-domain/date-only'
@@ -434,6 +435,7 @@ export function ElectricityPage() {
     setEditing(null)
     setFormOpen(true)
   }
+  useQuickAdd('Add reading', openCreate)
 
   function openEdit(observation: TokenObservation) {
     setEditing(observation)

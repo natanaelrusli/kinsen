@@ -24,6 +24,7 @@ import { Icon, type IconName } from './Icon'
 import { Celebration } from './Celebration'
 import { TransactionForm } from '../../features/transactions/TransactionForm'
 import { SyncConflictBanner } from './SyncConflictBanner'
+import { useQuickAddStore } from '../state/quick-add-store'
 import { colorModeOptions, defaultMobileNavIds, useSettingsStore, type ColorMode } from '../state/settings-store'
 
 type Destination = {
@@ -321,9 +322,9 @@ function MobileNavItem({ destination, pathname }: { destination: Destination; pa
     <Link
       href={destination.to}
       className="mobile-navigation-item"
+      aria-label={destination.label}
       aria-current={routeMatches(pathname, destination.to, destination.to === '/') ? 'page' : undefined}>
       <Icon name={destination.icon} aria-hidden="true" />
-      <Text type="supporting">{destination.label}</Text>
     </Link>
   )
 }
@@ -334,6 +335,7 @@ function MobileNavigation() {
   const [expenseOpen, setExpenseOpen] = useState(false)
   // Mounted on first use and then kept, so the sheet can play its slide-out transition on close.
   const [expenseMounted, setExpenseMounted] = useState(false)
+  const quickAdd = useQuickAddStore((state) => state.action)
   const navigationRef = useRef<HTMLElement>(null)
   const moreButtonRef = useRef<HTMLButtonElement>(null)
   const mobileNavIds = useSettingsStore((state) => state.mobileNavIds)
@@ -394,14 +396,18 @@ function MobileNavigation() {
       <Stack ref={barRef} direction="horizontal" className="mobile-navigation-bar" data-indicator-ready={indicatorReady ? 'true' : undefined} gap={2}>
         {mobilePrimaryDestinations.slice(0, mobileNavSplit).map((destination) => <MobileNavItem key={destination.id} destination={destination} pathname={pathname} />)}
         <IconButton
-          label="New expense"
+          label={quickAdd?.label ?? 'New expense'}
           variant="primary"
           className="mobile-navigation-add"
           icon={<Icon name="plus" size={24} aria-hidden="true" />}
-          onClick={() => { setMoreOpen(false); setExpenseMounted(true); setExpenseOpen(true) }}
+          onClick={() => {
+            setMoreOpen(false)
+            if (quickAdd) { quickAdd.onAdd(); return }
+            setExpenseMounted(true); setExpenseOpen(true)
+          }}
         />
         {mobilePrimaryDestinations.slice(mobileNavSplit).map((destination) => <MobileNavItem key={destination.id} destination={destination} pathname={pathname} />)}
-        <Button
+        <IconButton
           ref={moreButtonRef}
           label="More"
           variant="ghost"
@@ -410,9 +416,7 @@ function MobileNavigation() {
           aria-expanded={moreOpen}
           aria-controls={moreOpen ? 'mobile-more-navigation' : undefined}
           data-active={secondaryActive ? 'true' : undefined}
-          onClick={() => setMoreOpen((open) => !open)}>
-          More
-        </Button>
+          onClick={() => setMoreOpen((open) => !open)} />
       </Stack>
       {expenseMounted && <TransactionForm open={expenseOpen} onClose={() => setExpenseOpen(false)} />}
     </Stack>
