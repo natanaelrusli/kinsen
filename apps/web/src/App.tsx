@@ -20,6 +20,10 @@ const AssetsPage = lazy(() => import('./features/assets/AssetsPage').then(({ Ass
 const AssetDetailPage = lazy(() => import('./features/assets/AssetDetailPage').then(({ AssetDetailPage }) => ({ default: AssetDetailPage })))
 const SettingsPage = lazy(() => import('./features/settings/SettingsPage').then(({ SettingsPage }) => ({ default: SettingsPage })))
 const AccountSettingsPage = lazy(() => import('./features/account/AccountSettingsPage').then(({ AccountSettingsPage }) => ({ default: AccountSettingsPage })))
+const SplitBillPage = lazy(() => import('./features/tools/ToolPages').then(({ SplitBillPage }) => ({ default: SplitBillPage })))
+const LoanCalculatorPage = lazy(() => import('./features/tools/ToolPages').then(({ LoanCalculatorPage }) => ({ default: LoanCalculatorPage })))
+const InstallmentSimulationPage = lazy(() => import('./features/tools/ToolPages').then(({ InstallmentSimulationPage }) => ({ default: InstallmentSimulationPage })))
+const SavingsGoalPage = lazy(() => import('./features/tools/ToolPages').then(({ SavingsGoalPage }) => ({ default: SavingsGoalPage })))
 const ElectricityPage = lazy(() => import('./features/electricity/ElectricityPage').then(({ ElectricityPage }) => ({ default: ElectricityPage })))
 
 const budgetOwnerKey = 'kinsen-budget-clerk-owner'
@@ -163,6 +167,10 @@ function BudgetApplication() {
             <Route path="assets" element={<AssetsPage />} />
             <Route path="assets/:assetId" element={<AssetDetailPage />} />
             <Route path="electricity" element={<ElectricityPage />} />
+            <Route path="split-bill" element={<SplitBillPage />} />
+            <Route path="loan-calculator" element={<LoanCalculatorPage />} />
+            <Route path="installment-simulation" element={<InstallmentSimulationPage />} />
+            <Route path="savings-goal" element={<SavingsGoalPage />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="account" element={<AccountSettingsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />

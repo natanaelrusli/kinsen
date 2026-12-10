@@ -97,9 +97,9 @@ describe('AppShell navigation', () => {
     expect(pane.getAllByRole('link').map((link) => link.textContent)).toEqual(['Assets'])
     expect(screen.queryByRole('treeitem')).not.toBeInTheDocument()
 
-    // PLN Token Tracker lives in its own Apps section.
+    // Extra tools live in their own Apps section.
     fireEvent.click(rail.getByRole('button', { name: 'Apps' }))
-    expect(pane.getAllByRole('link').map((link) => link.textContent)).toEqual(['PLN Token Tracker'])
+    expect(pane.getAllByRole('link').map((link) => link.textContent)).toEqual(['PLN Token Tracker', 'Split bill', 'Loan calculator', 'Simulasi cicilan', 'Savings goal'])
 
     // A rail click moves the pane without navigating away from the current page.
     fireEvent.click(rail.getByRole('button', { name: 'Overview' }))

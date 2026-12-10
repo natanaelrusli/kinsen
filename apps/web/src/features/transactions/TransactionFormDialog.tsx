@@ -13,7 +13,7 @@ export function TransactionFormDialog(props: TransactionFormProps) {
   const { open, onClose } = props
   const {
     control, onSubmit, validationIssues, validationAttempt, submitError, saving, assetStatus, initial, period,
-    categories, categoryRemaining, canMakeDefault, makeDefault, setMakeDefault, eligibleOccurrences, paidFromAssets, title, submitLabel, isSubmitDisabled, linkedOccurrenceChanged, categoryCreated, applyNotification, today,
+    categories, categoryRemaining, canMakeDefault, makeDefault, setMakeDefault, eligibleOccurrences, paidFromAssets, creditCards, title, submitLabel, isSubmitDisabled, linkedOccurrenceChanged, categoryCreated, applyNotification, today,
   } = useTransactionForm(props)
 
   return (
@@ -77,6 +77,7 @@ export function TransactionFormDialog(props: TransactionFormProps) {
               description="A linked expense reduces this cash account once; it does not change how Safe to Spend is calculated."
               options={[
                 { value: '', label: 'Not linked to a tracked account' },
+                ...creditCards.map((card) => ({ value: card.id, label: `${card.name} · credit card${card.archivedAt ? ' (archived)' : ''}` })),
                 ...paidFromAssets.map((asset) => ({ value: asset.id, label: `${asset.name} · ${asset.institution}${asset.archivedAt ? ' (archived)' : ''}` })),
               ]}
               className="field"

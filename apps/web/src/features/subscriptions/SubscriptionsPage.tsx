@@ -11,6 +11,7 @@ import { LoadErrorState, PageHeader } from '../../shared/components/Primitives'
 import { PageSkeleton } from '../../shared/components/PageSkeleton'
 import { ConfirmationDialog } from '../../shared/components/ConfirmationDialog'
 import { useBudgetStore } from '../../shared/state/budget-store'
+import { TransactionForm } from '../transactions/TransactionForm'
 import { SubscriptionForm } from './SubscriptionForm'
 import { readSubscriptions, writeSubscriptions } from './subscription-storage'
 
@@ -36,6 +37,7 @@ export function SubscriptionsPage() {
   const [subscriptions, setSubscriptions] = useState(readSubscriptions)
   const [formOpen, setFormOpen] = useState(false)
   const [confirming, setConfirming] = useState<Subscription | null>(null)
+  const [paying, setPaying] = useState<Subscription | null>(null)
   const today = localToday()
   const rows = useMemo(() => subscriptions
     .map((subscription) => ({ subscription, segment: subscription.segments.at(-1), paused: subscription.status !== 'ACTIVE', renewsOn: nextRenewal(subscription, today) }))
@@ -74,12 +76,14 @@ export function SubscriptionsPage() {
             </Stack>
             <strong className="transaction-amount">{formatIdr(segment?.myShareIdr ?? 0)}</strong>
             <Stack as="div" direction="horizontal" className="row-actions" gap={1}>
+              {!paused && <Button label={`Record payment for ${subscription.name}`} aria-label={`Record payment for ${subscription.name}`} className="icon-button" variant="ghost" type="button" icon={<Icon name="check" size={17} />} isIconOnly onClick={() => setPaying(subscription)} />}
               <Button label={`${paused ? 'Resume' : 'Pause'} ${subscription.name}`} aria-label={`${paused ? 'Resume' : 'Pause'} ${subscription.name}`} className="icon-button" variant="ghost" type="button" icon={<Icon name={paused ? 'play' : 'pause'} size={17} />} isIconOnly onClick={() => persist(subscriptions.map((item) => item.id === subscription.id ? { ...item, status: paused ? 'ACTIVE' : 'PAUSED' } : item))} />
               <Button label={`Delete ${subscription.name}`} className="icon-button danger-icon" variant="destructive" type="button" aria-label={`Delete ${subscription.name}`} onClick={() => setConfirming(subscription)} icon={<Icon name="trash" size={17} />} isIconOnly />
             </Stack>
           </article>)}
         </Stack>}
       </section>
+      <TransactionForm open={paying !== null} initialDate={today} prefill={paying ? { description: paying.name, amount: paying.segments.at(-1)?.myShareIdr ?? 0, paidFromAssetId: paying.paidFromAssetId } : null} onClose={() => setPaying(null)} />
       <SubscriptionForm open={formOpen} onClose={() => setFormOpen(false)} onSave={(subscription) => persist([...subscriptions, subscription])} />
       <ConfirmationDialog
         open={confirming !== null}
