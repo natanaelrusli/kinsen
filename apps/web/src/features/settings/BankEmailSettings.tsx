@@ -2,31 +2,11 @@ import { Button } from '@astryxdesign/core/Button'
 import { Stack } from '@astryxdesign/core/Stack'
 import { Heading, Text } from '@astryxdesign/core/Text'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { z } from 'zod'
 import { AstryxSelectField, AstryxTextField } from '../../shared/components/AstryxFields'
 import { useBudgetStore } from '../../shared/state/budget-store'
-
-const storageKey = 'kinsen-bca-email-config'
-const configurationSchema = z.object({
-  gmailAddress: z.string().trim().email('Enter a valid Gmail mailbox address.'),
-  senderAddress: z.string().trim().email('Enter the sender address from a BCA transaction email.'),
-  categoryId: z.string(),
-})
-type Configuration = z.infer<typeof configurationSchema>
-const emptyConfiguration: Configuration = { gmailAddress: '', senderAddress: '', categoryId: '' }
-
-function readConfiguration(): Configuration {
-  try {
-    const stored = window.localStorage.getItem(storageKey)
-    if (!stored) return emptyConfiguration
-    const result = configurationSchema.safeParse(JSON.parse(stored))
-    return result.success ? result.data : emptyConfiguration
-  } catch {
-    return emptyConfiguration
-  }
-}
+import { bankEmailConfigurationSchema as configurationSchema, bankEmailSync, emptyBankEmailConfiguration as emptyConfiguration, readBankEmailConfiguration as readConfiguration, writeBankEmailConfiguration, type BankEmailConfiguration as Configuration } from './bank-email-config'
 
 export function BankEmailSettings() {
   const snapshot = useBudgetStore((state) => state.snapshot)
@@ -40,6 +20,8 @@ export function BankEmailSettings() {
     mode: 'onBlur',
     reValidateMode: 'onChange',
   })
+  // A configuration saved on another device replaces the form once it has synced here.
+  useEffect(() => bankEmailSync.subscribe((configuration) => reset(configuration)), [reset])
   const categoryId = watch('categoryId')
   const missingCategory = categoryId !== '' && !categories.some((category) => category.id === categoryId)
 
@@ -51,9 +33,10 @@ export function BankEmailSettings() {
       return
     }
     try {
-      window.localStorage.setItem(storageKey, JSON.stringify(configuration))
+      writeBankEmailConfiguration(configuration)
+      void bankEmailSync.markDirty()
       reset(configuration)
-      setMessage('BCA configuration saved on this device. Email importing is not active.')
+      setMessage('BCA configuration saved to your account. Email importing is not active.')
     } catch {
       setError('Could not save the configuration. Allow browser storage and try again.')
     }
@@ -63,9 +46,10 @@ export function BankEmailSettings() {
     setMessage(null)
     setError(null)
     try {
-      window.localStorage.removeItem(storageKey)
+      writeBankEmailConfiguration(emptyConfiguration)
+      void bankEmailSync.markDirty()
       reset(emptyConfiguration)
-      setMessage('BCA configuration cleared from this device.')
+      setMessage('BCA configuration cleared from your account.')
     } catch {
       setError('Could not clear the configuration. Allow browser storage and try again.')
     }

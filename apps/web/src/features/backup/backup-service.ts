@@ -5,8 +5,9 @@ import { assetRepository, electricityRepository } from '../../infrastructure/rep
 import { hasUnsyncedAssetChanges, isAssetSyncInFlight, useAssetStore } from '../../shared/state/asset-store'
 import { useBudgetStore } from '../../shared/state/budget-store'
 import { hasUnsyncedElectricityChanges, isElectricitySyncInFlight, useElectricityStore } from '../../shared/state/electricity-store'
-import { defaultPreferences, useSettingsStore } from '../../shared/state/settings-store'
-import { readSubscriptions, writeSubscriptions } from '../subscriptions/subscription-storage'
+import { defaultPreferences, preferencesSync, useSettingsStore } from '../../shared/state/settings-store'
+import { readSubscriptions } from '../subscriptions/subscription-storage'
+import { subscriptionSync, useSubscriptionStore } from '../subscriptions/subscription-store'
 
 export const lastBackupStorageKey = 'kinsen-last-backup'
 
@@ -75,6 +76,8 @@ export function canRestore(): { ok: boolean; reason?: string } {
   if (hasUnsyncedAssetChanges()) return { ok: false, reason: 'Your asset changes haven’t synced yet. Wait for sync, then try again.' }
   if (isElectricitySyncInFlight()) return { ok: false, reason: 'PLN readings are syncing right now. Wait for sync to finish, then try again.' }
   if (hasUnsyncedElectricityChanges()) return { ok: false, reason: 'Your PLN reading changes haven’t synced yet. Wait for sync, then try again.' }
+  if (subscriptionSync.isSyncing() || preferencesSync.isSyncing()) return { ok: false, reason: 'Subscriptions and preferences are syncing right now. Wait for sync to finish, then try again.' }
+  if (subscriptionSync.hasUnsyncedChanges()) return { ok: false, reason: 'Your subscription changes haven’t synced yet. Wait for sync, then try again.' }
   return { ok: true }
 }
 
@@ -112,7 +115,7 @@ export class RestoreStepError extends Error {
   }
 }
 
-/** Preferences are per device: notifications need this browser's permission, and the default account must exist in the restored assets. */
+/** Notifications need this browser's permission, so they stay off until re-enabled here; the default account must exist in the restored assets. */
 export function preferencesForRestore(backup: KinsenBackup): Record<string, unknown> {
   const preferences: Record<string, unknown> = { ...backup.preferences, notificationsEnabled: false }
   const defaultAccount = preferences.defaultPaidFromAssetId
@@ -142,7 +145,7 @@ export async function applyBackup(backup: KinsenBackup, { reload = () => window.
   await step('your budget', () => budgetRepository.replaceAccountBudget(backup.budget))
   await step('your assets', () => useAssetStore.getState().replaceAll(backup.assets))
   await step('your PLN readings', () => useElectricityStore.getState().replaceAll(backup.electricity))
-  await step('your subscriptions', () => writeSubscriptions(backup.subscriptions))
+  await step('your subscriptions', () => useSubscriptionStore.getState().replaceAll(backup.subscriptions))
   await step('your preferences', () => {
     useSettingsStore.getState().replacePreferences(preferencesForRestore(backup))
   })

@@ -12,7 +12,7 @@ import { PageSkeleton } from '../../shared/components/PageSkeleton'
 import { ConfirmationDialog } from '../../shared/components/ConfirmationDialog'
 import { useBudgetStore } from '../../shared/state/budget-store'
 import { SubscriptionForm } from './SubscriptionForm'
-import { readSubscriptions, writeSubscriptions } from './subscription-storage'
+import { useSubscriptionStore } from './subscription-store'
 
 const cadenceLabels = { WEEKLY: 'Weekly', MONTHLY: 'Monthly', QUARTERLY: 'Quarterly', YEARLY: 'Yearly' } as const
 const cyclesPerYear = { WEEKLY: 52, MONTHLY: 12, QUARTERLY: 4, YEARLY: 1 } as const
@@ -33,7 +33,8 @@ export function SubscriptionsPage() {
   const status = useBudgetStore((state) => state.status)
   const initialize = useBudgetStore((state) => state.initialize)
   const refresh = useBudgetStore((state) => state.refresh)
-  const [subscriptions, setSubscriptions] = useState(readSubscriptions)
+  const subscriptions = useSubscriptionStore((state) => state.subscriptions)
+  const saveSubscriptions = useSubscriptionStore((state) => state.save)
   const [formOpen, setFormOpen] = useState(false)
   const [confirming, setConfirming] = useState<Subscription | null>(null)
   const today = localToday()
@@ -48,8 +49,7 @@ export function SubscriptionsPage() {
   if (status === 'error') return <LoadErrorState onRetry={() => void initialize()} />
 
   function persist(next: Subscription[]) {
-    setSubscriptions(next)
-    writeSubscriptions(next)
+    saveSubscriptions(next)
     void refresh()
   }
 

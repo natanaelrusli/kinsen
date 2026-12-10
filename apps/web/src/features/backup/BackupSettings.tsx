@@ -235,7 +235,7 @@ export function BackupSettings() {
       <FormDialog open={dialogOpen} title="Replace all your data?" description="Restoring a backup cannot be undone." mobileHeight="tall" onClose={closeDialog}>
         <form className="form-stack" onSubmit={(event) => void restore(event)}>
           <p className="account-confirmation-copy">
-            This replaces your budget, assets (accounts, liabilities and their history) and PLN readings on this device and on the server; your other devices see them after their next sync. Your subscriptions and preferences are replaced on this device only.
+            This replaces your budget, assets (accounts, liabilities and their history), PLN readings, subscriptions and preferences on this device and on the server; your other devices see them after their next sync. Notifications stay off until you turn them back on in this browser.
           </p>
           <Stack gap={2} aria-label="Step 1: save a safety copy">
             <Heading level={4}>Step 1. Save a safety copy of your current data</Heading>

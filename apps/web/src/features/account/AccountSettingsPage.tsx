@@ -8,6 +8,7 @@ import { PageHeader } from '../../shared/components/Primitives'
 import { useBudgetStore } from '../../shared/state/budget-store'
 import { budgetRepository } from '../../infrastructure/repositories/api-budget-repository'
 import { useAssetStore } from '../../shared/state/asset-store'
+import { useSubscriptionStore } from '../subscriptions/subscription-store'
 import { AiAgentConnectionPanel } from './AiAgentConnectionPanel'
 
 type AccountAction = 'reset' | 'deactivate'
@@ -50,6 +51,7 @@ export function AccountSettingsPage() {
     try {
       if (action === 'reset') {
         await budgetRepository.resetAccountData()
+        await useSubscriptionStore.getState().reset()
         void useAssetStore.getState().refresh().catch(() => undefined)
         await refresh()
         setNotice('Kinsen budget data and local asset data have been reset. Your account remains active.')
@@ -104,7 +106,7 @@ export function AccountSettingsPage() {
           <Stack as="div" style={{ display: 'block' }} gap={0}>
             <p className="eyebrow">YOUR DATA</p>
             <h2 id="reset-account-title">Reset all account data</h2>
-            <p>Delete your budget, assets, liabilities, PLN Token Tracker readings, categories, commitments, transactions and queued changes. Budget, asset and PLN Token Tracker data is cleared from the Kinsen API. Other devices clear their local copies the next time they connect. This reset requires an internet connection. Your Clerk sign-in stays active.</p>
+            <p>Delete your budget, assets, liabilities, PLN Token Tracker readings, subscriptions, categories, commitments, transactions and queued changes. This data is cleared from the Kinsen API. Other devices clear their local copies the next time they connect. This reset requires an internet connection. Your Clerk sign-in stays active.</p>
             {resetHint && (
               <p id="reset-account-hint" className="account-setting-hint" role={syncStatus === 'ACCOUNT_MISMATCH' ? 'alert' : 'status'}>
                 {resetHint}
@@ -129,14 +131,14 @@ export function AccountSettingsPage() {
         open={action !== null}
         title={isReset ? 'Reset all account data?' : 'Deactivate this account?'}
         description={isReset
-          ? 'This permanently removes Kinsen budget data and the assets, liabilities, and PLN Token Tracker readings on the server and this device.'
+          ? 'This permanently removes Kinsen budget data and the assets, liabilities, PLN Token Tracker readings, and subscriptions on the server and this device.'
           : 'You will be signed out and blocked from signing in until an administrator reactivates your Clerk account.'}
         onClose={closeAction}
       >
         <form className="form-stack" onSubmit={(event) => void submitAction(event)}>
           <p className="account-confirmation-copy">
             {isReset
-              ? 'This affects the API budget and this browser’s local asset, liability, and PLN Token Tracker data. Other devices remove their local budget copies when they next connect. Your sign-in remains active.'
+              ? 'This affects the API budget and this browser’s local asset, liability, subscription, and PLN Token Tracker data. Other devices remove their local budget copies when they next connect. Your sign-in remains active.'
               : 'Your Kinsen data is retained. Reset all account data first if you also want to erase it.'}
           </p>
           <TextInput label={`Type ${phrase} to confirm`} value={confirmation} onChange={setConfirmation} autoComplete="off" />

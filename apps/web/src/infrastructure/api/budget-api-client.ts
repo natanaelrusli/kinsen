@@ -1,6 +1,9 @@
 import type { AssetData, BudgetPeriod, BudgetSnapshot, Category, GoldPriceResponse, GoldPriceSource, PlannedExpense, TokenObservation, Transaction } from '@kinsen/budget-domain'
 import { getClerkToken } from './clerk-token-provider'
 
+/** Small per-account documents the API keeps so every device sees the same copy. */
+export type SyncDocumentKey = 'subscriptions' | 'preferences' | 'bank-email'
+
 export class BudgetApiError extends Error {
   constructor(readonly status: number, readonly code: string, message: string) {
     super(message)
@@ -33,6 +36,14 @@ export class BudgetApiClient {
 
   putElectricity(data: TokenObservation[], baseRevision: number): Promise<{ revision: number }> {
     return this.request('/electricity', { method: 'PUT', body: JSON.stringify({ baseRevision, data }) })
+  }
+
+  getDocument(key: SyncDocumentKey): Promise<{ revision: number; data: unknown | null }> {
+    return this.request(`/sync/${key}`)
+  }
+
+  putDocument(key: SyncDocumentKey, data: unknown, baseRevision: number): Promise<{ revision: number }> {
+    return this.request(`/sync/${key}`, { method: 'PUT', body: JSON.stringify({ baseRevision, data }) })
   }
 
   getGoldPrices(source: GoldPriceSource, signal?: AbortSignal): Promise<GoldPriceResponse> {

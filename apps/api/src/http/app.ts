@@ -3,10 +3,16 @@ import express, { type ErrorRequestHandler, type Express, type Request, type Req
 import { ZodError, z } from 'zod'
 import { goldPriceSources } from '@kinsen/budget-domain'
 import { defaultGoldPriceReader, type GoldPriceReader } from '../services/gold-price-reader.js'
-import { BudgetValidationError, SnapshotConflictError, SqliteBudgetRepository } from '../repositories/sqlite-budget-repository.js'
+import { BudgetValidationError, SnapshotConflictError, SqliteBudgetRepository, syncDocumentKeys } from '../repositories/sqlite-budget-repository.js'
 import { HttpError } from './errors.js'
 import { plannedExpenseSchema, saveBudgetSchema, snapshotSchema, transactionSchema } from './schemas.js'
 
+
+const syncDocumentData = {
+  subscriptions: z.array(z.record(z.string(), z.unknown())).max(2_000),
+  preferences: z.record(z.string(), z.unknown()),
+  'bank-email': z.record(z.string(), z.unknown()),
+} satisfies Record<(typeof syncDocumentKeys)[number], z.ZodType>
 
 export type ApiAuthProvider = {
   middleware: RequestHandler
@@ -89,6 +95,17 @@ export function createApiApp(
     }), request.body)
     const revision = repository.saveElectricitySnapshot(body.data, body.baseRevision)
     if (revision === null) throw new HttpError(409, 'ELECTRICITY_REVISION_MISMATCH', 'PLN readings changed on another device. Sync and try again.')
+    response.json({ revision })
+  })
+  app.get('/api/sync/:key', (request, response) => {
+    const key = z.enum(syncDocumentKeys).parse(request.params.key)
+    response.set('Cache-Control', 'no-store').json(repository.getSyncDocument(key))
+  })
+  app.put('/api/sync/:key', (request, response) => {
+    const key = z.enum(syncDocumentKeys).parse(request.params.key)
+    const body = parseBody(z.object({ baseRevision: z.number().int().min(0), data: syncDocumentData[key] }), request.body)
+    const revision = repository.saveSyncDocument(key, body.data, body.baseRevision)
+    if (revision === null) throw new HttpError(409, 'SYNC_REVISION_MISMATCH', 'This changed on another device. Sync and try again.')
     response.json({ revision })
   })
   app.get('/api/budget', (_request, response) => {
