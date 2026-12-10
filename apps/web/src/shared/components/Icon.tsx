@@ -6,7 +6,7 @@ import {
   ChevronRight, ChevronsLeft, ChevronsRight, CircleAlert, CircleCheck,
   Clock, Columns3, Contrast, Copy, Ellipsis, ExternalLink,
   EyeOff, FileText, Funnel, House, Info, Landmark, Menu, Mic, Pause, Pencil,
-  Play, Plus, ReceiptText, Search, Settings, Square, Trash2, TriangleAlert, UserRound,
+  Play, Plus, ReceiptText, Search, Settings, Sparkles, Square, Trash2, TriangleAlert, UserRound,
   Wallet, Wrench, X, Zap, type LucideIcon,
 } from 'lucide-react'
 
@@ -19,6 +19,7 @@ const glyphs = {
   electricity: Zap,
   wallet: Wallet,
   account: UserRound,
+  sparkles: Sparkles,
   settings: Settings,
   plus: Plus,
   arrow: ArrowRight,

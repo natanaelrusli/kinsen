@@ -4,6 +4,7 @@ import { ZodError, z } from 'zod'
 import { goldPriceSources } from '@kinsen/budget-domain'
 import { defaultGoldPriceReader, type GoldPriceReader } from '../services/gold-price-reader.js'
 import { BudgetValidationError, SnapshotConflictError, SqliteBudgetRepository, syncDocumentKeys } from '../repositories/sqlite-budget-repository.js'
+import { defaultLogoReader, type LogoReader } from '../services/logo-reader.js'
 import { HttpError } from './errors.js'
 import { plannedExpenseSchema, saveBudgetSchema, snapshotSchema, transactionSchema } from './schemas.js'
 
@@ -39,6 +40,7 @@ export function createApiApp(
   auth: ApiAuthProvider = clerkAuthProvider(),
   accountActions: ApiAccountActions = clerkAccountActions,
   goldPrices: GoldPriceReader = defaultGoldPriceReader,
+  logos: LogoReader = defaultLogoReader,
 ): Express {
   const app = express()
   app.use(auth.middleware)
@@ -66,6 +68,12 @@ export function createApiApp(
     const source = z.enum(goldPriceSources).parse(request.query.source)
     const prices = await goldPrices.getPrices(source)
     response.set('Cache-Control', 'no-store').json(prices)
+  })
+  app.get('/api/subscription-logo', async (request, response) => {
+    const { name } = z.object({ name: z.string().trim().min(1).max(80) }).parse(request.query)
+    const logo = await logos.find(name)
+    if (!logo) throw new HttpError(404, 'LOGO_NOT_FOUND', 'No logo found for that name.')
+    response.set('Cache-Control', 'private, max-age=86400').json(logo)
   })
   app.get('/api/assets', (_request, response) => {
     response.set('Cache-Control', 'no-store').json(repository.getAssetSnapshot())

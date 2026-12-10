@@ -52,10 +52,11 @@ const destinations: Destination[] = [
   { id: 'budget', to: '/budget', label: 'Budget settings', icon: 'wallet', keywords: ['budget', 'categories']},
   { id: 'settings', to: '/settings', label: 'Settings', icon: 'settings', keywords: ['preferences', 'appearance'] },
   { id: 'account', to: '/account', label: 'Account settings', icon: 'account', keywords: ['profile', 'account'] },
+  { id: 'changelog', to: '/changelog', label: 'Changelog', icon: 'sparkles', keywords: ['whats new', 'release', 'version', 'updates'] },
 ]
 
 /** Destinations a user can pin to the mobile bottom bar (Account stays in More). */
-export const mobileNavOptions = destinations.filter((destination) => destination.id !== 'account').map(({ id, label, icon }) => ({ id, label, icon }))
+export const mobileNavOptions = destinations.filter((destination) => destination.id !== 'account' && destination.id !== 'changelog').map(({ id, label, icon }) => ({ id, label, icon }))
 
 const destinationsById = new Map(destinations.map((destination) => [destination.id, destination]))
 
@@ -202,6 +203,7 @@ function AppNavRail({
   activeSectionId: string
   onSelect: (sectionId: string) => void
 }) {
+  const { pathname } = useLocation()
   const { containerRef, ready } = useSlidingIndicator<HTMLElement>(activeSectionId, '.app-nav-rail-item[data-active="true"]')
   return (
     <Stack as="nav" ref={containerRef} className="app-nav-rail" data-indicator-ready={ready ? 'true' : undefined} gap={2} aria-label="Sections">
@@ -222,6 +224,16 @@ function AppNavRail({
           </button>
         )
       })}
+      <Link
+        href="/changelog"
+        className="app-nav-rail-item app-nav-rail-footer"
+        aria-label={`Changelog, version ${__APP_VERSION__}`}
+        aria-current={routeMatches(pathname, '/changelog') ? 'page' : undefined}>
+        <Stack direction="vertical" hAlign="center" gap={1} className="app-nav-rail-item-content">
+          <Icon name="sparkles" size={18} aria-hidden="true" />
+          <Text type="supporting" className="app-nav-rail-label" data-testid="rail-version">{__APP_VERSION__}</Text>
+        </Stack>
+      </Link>
     </Stack>
   )
 }
