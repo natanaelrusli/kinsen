@@ -6,12 +6,11 @@ import { Stack } from '@astryxdesign/core/Stack'
 import { Text } from '@astryxdesign/core/Text'
 import { useMemo, useState, type CSSProperties } from 'react'
 import { Link } from '@astryxdesign/core/Link'
-import { useNavigate } from 'react-router-dom'
 import type { Transaction } from '@kinsen/budget-domain'
-import { compareTransactionsNewestFirst, formatDate, formatLongDate } from '../../shared/format/date'
+import { compareTransactionsNewestFirst, formatDate } from '../../shared/format/date'
 import { formatIdr } from '../../shared/format/money'
 import { Icon } from '../../shared/components/Icon'
-import { LoadErrorState, PageHeader } from '../../shared/components/Primitives'
+import { LoadErrorState } from '../../shared/components/Primitives'
 import { PageSkeleton } from '../../shared/components/PageSkeleton'
 import { ConfirmationDialog } from '../../shared/components/ConfirmationDialog'
 import { TransactionForm } from '../transactions/TransactionForm'
@@ -19,8 +18,9 @@ import { TransactionRow } from '../transactions/TransactionRow'
 import { useUndoableTransactionDelete } from '../transactions/useUndoableTransactionDelete'
 import { useBudgetStore } from '../../shared/state/budget-store'
 import { useSubscriptionStore } from '../subscriptions/subscription-store'
-import { calculateFinancialPosition, spendingAverages, summarizeSubscriptions, type DayTypeAverage } from '@kinsen/budget-domain'
+import { calculateFinancialPosition, calculateSafeToSpend, spendingAverages, summarizeSubscriptions, type DayTypeAverage } from '@kinsen/budget-domain'
 import { localToday } from '../../shared/format/date'
+import { useIsMobile } from '../../shared/hooks/use-is-mobile'
 import { useAssetStore } from '../../shared/state/asset-store'
 import { useSettingsStore } from '../../shared/state/settings-store'
 
@@ -61,6 +61,7 @@ const healthCopy = {
 }
 
 export function DashboardPage() {
+  const isMobile = useIsMobile()
   const status = useBudgetStore((state) => state.status)
   const initialize = useBudgetStore((state) => state.initialize)
   const snapshot = useBudgetStore((state) => state.snapshot)
@@ -74,13 +75,13 @@ export function DashboardPage() {
   const goldHoldings = assetData.assets.filter(asset => asset.goldPricing && !asset.archivedAt && asset.createdAt <= (overview?.today ?? localToday()))
   const dashboardSections = useSettingsStore((state) => state.dashboardSections)
   const assetPosition = useMemo(() => calculateFinancialPosition(assetData, overview?.today ?? localToday()), [assetData, overview?.today])
+  const safeToSpend = useMemo(() => overview ? calculateSafeToSpend(overview, assetData) : null, [overview, assetData])
   const subscriptionSummary = useMemo(() => snapshot && overview ? summarizeSubscriptions({ ...snapshot, subscriptions }, overview.today) : null, [snapshot, overview, subscriptions])
   const weekdayTarget = useSettingsStore((state) => state.weekdayAverageTarget)
   const weekendTarget = useSettingsStore((state) => state.weekendAverageTarget)
   const includeCommitments = useSettingsStore((state) => state.averageIncludesCommitments)
   const averages = useMemo(() => snapshot && overview ? spendingAverages(snapshot, overview.today) : null, [snapshot, overview])
   const hasActiveLiabilities = assetData.liabilities.some((liability) => !liability.archivedAt)
-  const navigate = useNavigate()
   const [formOpen, setFormOpen] = useState(false)
   const [showAllCategories, setShowAllCategories] = useState(false)
   const [editing, setEditing] = useState<Transaction | null>(null)
@@ -103,8 +104,8 @@ export function DashboardPage() {
 
   return (
     <div className="dashboard-page">
-      <PageHeader eyebrow="YOUR DAILY PLAN" title="Your money, in focus" description={`${formatLongDate(overview.today)} · one clear number for what you can spend today.`} actions={<><Button label="Budget settings" className="button button-outline" variant="secondary" type="button" aria-label="Budget settings" onClick={() => navigate('/budget')} icon={<Icon name="wallet" size={17} />}></Button><Button label="New expense" className="button button-primary" variant="primary" type="button" onClick={() => { setEditing(null); setFormOpen(true) }} icon={<Icon name="plus" size={18} />}></Button></>} />
-      <Stack direction="horizontal" justify="end" paddingBlockEnd={3}>
+      <Stack direction="horizontal" justify="end" gap={2} paddingBlockEnd={3}>
+        {!isMobile && <Button label="New expense" className="button button-primary" variant="primary" type="button" onClick={() => { setEditing(null); setFormOpen(true) }} icon={<Icon name="plus" size={18} />} />}
         <Button label="Customize dashboard" variant="ghost" href="/settings?section=dashboard" icon={<Icon name="settings" />} />
       </Stack>
       {snapshot.period?.isSample && <div className="starter-ribbon"><span className="starter-spark"><Icon name="wallet" size={16} /></span><span><strong>Starter budget</strong> — replace these examples with your own plan when you’re ready.</span><Link color="inherit" href="/budget">Set up my budget <Icon name="arrow" size={15} /></Link></div>}
@@ -113,9 +114,10 @@ export function DashboardPage() {
       <div className="dashboard-top-grid">
         <section className="safe-card" aria-labelledby="safe-title">
           <div className="safe-card-top"><span className="safe-kicker"><span className="safe-indicator" />Safe to spend today</span><Link color="inherit" href="/budget" aria-label="Review budget period"><Icon name="external" size={17} /></Link></div>
-          <h2 id="safe-title">{formatIdr(overview.safeToSpendToday)}</h2>
+          <h2 id="safe-title">{formatIdr(safeToSpend?.amount ?? overview.safeToSpendToday)}</h2>
           <p>Without touching your Cold money or money already promised{subscriptionReserved > 0 ? <>, including <strong>{formatIdr(subscriptionReserved)}</strong> of unpaid subscriptions</> : null}.</p>
-          <SafeToSpendExplainer overview={overview} />
+          {safeToSpend?.limitedByCash && <p className="safe-cash-limit" role="status">Limited by your daily-use cash ({formatIdr(safeToSpend.dailyUseCash)} as of {formatDate(safeToSpend.cashAsOf!, { day: 'numeric', month: 'short' })}). Your plan allows {formatIdr(safeToSpend.plan)}.</p>}
+          <SafeToSpendExplainer overview={overview} safe={safeToSpend ?? undefined} />
           <div className="safe-card-bottom"><span><Icon name="calendar" size={15} />{overview.remainingDays} {overview.remainingDays === 1 ? 'day' : 'days'} left in this period</span><span>{period ? `${formatDate(period.startDate, { day: 'numeric', month: 'short' })} – ${formatDate(period.endDate, { day: 'numeric', month: 'short' })}` : 'Set a budget period'}</span></div>
         </section>
         <section className={`health-card health-${overview.health.toLowerCase().replace('_', '-')}`} aria-labelledby="health-title">
@@ -165,7 +167,7 @@ export function DashboardPage() {
         </ExplainerDialog>
       </section>}
       {dashboardSections.assets && assetStatus === 'ready' && <section className="section-block dashboard-assets-summary" aria-labelledby="dashboard-assets-title">
-        <div className="section-heading"><div><p className="eyebrow">FINANCIAL POSITION</p><h2 id="dashboard-assets-title">Your assets</h2><p className="dashboard-assets-note">Separate from Safe to Spend Today.</p></div><Link className="text-link" color="inherit" href="/assets">View assets <Icon name="arrow" size={15} /></Link></div>
+        <div className="section-heading"><div><p className="eyebrow">FINANCIAL POSITION</p><h2 id="dashboard-assets-title">Your assets</h2><p className="dashboard-assets-note">Only daily-use cash can lower Safe to Spend Today, never raise it.</p></div><Link className="text-link" color="inherit" href="/assets">View assets <Icon name="arrow" size={15} /></Link></div>
         <div className="dashboard-assets-metrics">
           <article><span>Total assets</span><strong>{formatIdr(assetPosition.totalAssets)}</strong></article>
           <article><span>Daily-use cash</span><strong>{formatIdr(assetPosition.dailyUseCash)}</strong></article>
