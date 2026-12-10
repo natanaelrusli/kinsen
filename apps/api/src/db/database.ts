@@ -84,6 +84,14 @@ const schemaV8 = `
   ALTER TABLE budget_period ADD COLUMN reserve_log TEXT;
 `
 
+const schemaV9 = `
+  CREATE TABLE IF NOT EXISTS sync_document (
+    key TEXT PRIMARY KEY,
+    revision INTEGER NOT NULL CHECK (revision >= 1),
+    data TEXT NOT NULL
+  );
+`
+
 export function migrateDatabase(database: DatabaseSync): void {
   database.exec('CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)')
   const row = database.prepare('SELECT MAX(version) AS version FROM schema_migrations').get() as { version: number | null }
@@ -116,7 +124,9 @@ export function migrateDatabase(database: DatabaseSync): void {
   if (version < 8) {
     const hasReserveLog = database.prepare("SELECT 1 FROM pragma_table_info('budget_period') WHERE name = 'reserve_log'").get()
     applyMigration(database, 8, hasReserveLog ? '' : schemaV8)
+    version = 8
   }
+  if (version < 9) applyMigration(database, 9, schemaV9)
 }
 
 function applyMigration(database: DatabaseSync, version: number, schema: string): void {

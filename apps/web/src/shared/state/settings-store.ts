@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { createDocumentSync } from '../sync/document-sync'
 
 export const colorModeOptions = [
   { value: 'light', label: 'Light' },
@@ -330,7 +331,10 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
       notificationsEnabled: changes.notificationsEnabled ?? current.notificationsEnabled,
       eveningNudge: changes.eveningNudge ?? current.eveningNudge,
     }
-    set({ ...changes, persistenceStatus: savePreferences(preferences) ? 'saved' : 'error' })
+    const saved = savePreferences(preferences)
+    set({ ...changes, persistenceStatus: saved ? 'saved' : 'error' })
+    // A browser's notification permission is its own, so that one switch stays on the device.
+    if (saved && Object.keys(changes).some((key) => key !== 'notificationsEnabled')) void preferencesSync.markDirty()
   }
 
   return {
@@ -365,8 +369,38 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
       // Memory and storage must never disagree: when saving fails, nothing changes and the caller hears about it.
       if (!savePreferences(preferences)) throw new Error('this browser would not save your preferences')
       set({ ...preferences, persistenceStatus: 'saved' })
+      void preferencesSync.markDirty()
     },
     setSidebarWidth: (sidebarWidth) => update({ sidebarWidth }),
     setMobileNavIds: (mobileNavIds) => update({ mobileNavIds: readMobileNavIds(mobileNavIds) }),
   }
+})
+
+/** Preferences every device shares. `notificationsEnabled` depends on this browser's permission, so it never leaves the device. */
+type SyncedPreferences = Omit<AppPreferences, 'notificationsEnabled'>
+
+function toSynced(preferences: AppPreferences): SyncedPreferences {
+  const { notificationsEnabled: _device, ...shared } = preferences
+  return shared
+}
+
+const defaultSynced = toSynced(defaultPreferences)
+
+export const preferencesSync = createDocumentSync<SyncedPreferences>({
+  key: 'preferences',
+  read: () => toSynced(sanitizePreferences(useSettingsStore.getState())),
+  write: (shared) => {
+    const preferences: AppPreferences = { ...shared, notificationsEnabled: useSettingsStore.getState().notificationsEnabled }
+    if (!savePreferences(preferences)) throw new Error('this browser would not save your preferences')
+    useSettingsStore.setState({ ...preferences, persistenceStatus: 'saved' })
+  },
+  empty: defaultSynced,
+  isEmpty: (shared) => JSON.stringify(shared) === JSON.stringify(defaultSynced),
+  parse: (raw) => (raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? toSynced(sanitizePreferences(raw)) : null),
+  // Preferences are whole-document last-writer-wins: this device's unsent edits beat the server, but a device that never synced adopts the server's.
+  // "Nothing spent" days only ever accumulate, so both sides' days are kept.
+  merge: (server, local, neverSynced) => ({
+    ...(neverSynced ? server : local),
+    noSpendDays: [...new Set([...server.noSpendDays, ...local.noSpendDays])].sort().slice(-60),
+  }),
 })

@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSampleSnapshot, parseBackup, type AssetData, type Subscription, type TokenObservation } from '@kinsen/budget-domain'
+import { BudgetApiClient } from '../../infrastructure/api/budget-api-client'
 import { budgetRepository as apiRepository } from '../../infrastructure/repositories/api-budget-repository'
 import { budgetRepository as dexieRepository } from '../../infrastructure/repositories/dexie-budget-repository'
 import { useAssetStore } from '../../shared/state/asset-store'
@@ -28,6 +29,9 @@ beforeEach(async () => {
   await dexieRepository.clearAccountData()
   useSettingsStore.setState({ ...defaultPreferences, persistenceStatus: 'saved' })
   vi.spyOn(apiRepository, 'getSnapshot').mockResolvedValue(createSampleSnapshot(today))
+  // Subscriptions and preferences sync through the API; their engine has its own tests in document-sync.test.ts.
+  vi.spyOn(BudgetApiClient.prototype, 'getDocument').mockResolvedValue({ revision: 0, data: null })
+  vi.spyOn(BudgetApiClient.prototype, 'putDocument').mockResolvedValue({ revision: 1 })
 })
 afterEach(() => { useElectricityStore.setState({ replaceAll: realElectricityReplaceAll }); vi.restoreAllMocks(); window.localStorage.clear(); useSettingsStore.setState({ ...defaultPreferences, persistenceStatus: 'saved' }) })
 
@@ -108,6 +112,8 @@ describe('applyBackup round trip', () => {
     expect(replaceAll).toHaveBeenCalledWith(parsed.backup.assets)
     expect(await dexieRepository.getObservations()).toEqual(collected.electricity)
     expect(readSubscriptions()).toEqual([subscription])
+    // The restore overwrites the server's copy too, so other devices pick it up.
+    expect(BudgetApiClient.prototype.putDocument).toHaveBeenCalledWith('subscriptions', [subscription], 0)
     const restored = useSettingsStore.getState()
     expect(restored.colorMode).toBe('dark')
     expect(restored.themeColor).toBe('ocean')

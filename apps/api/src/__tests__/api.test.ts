@@ -406,6 +406,27 @@ describe('protected gold prices API', () => {
     expect((await request(app).get('/api/assets').expect(200)).body).toEqual({ revision: 1, data })
   })
 
+  it('syncs per-account documents with optimistic revisions, validates them, and resets only subscriptions', async () => {
+    app = createApiApp(new SqliteBudgetRepository(database), testAuth)
+    const subscriptions = [{ id: 's1', name: 'Netflix', segments: [] }]
+    const preferences = { themeColor: 'ocean', colorMode: 'dark' }
+    expect((await request(app).get('/api/sync/subscriptions').expect(200)).body).toEqual({ revision: 0, data: null })
+    expect((await request(app).put('/api/sync/subscriptions').send({ baseRevision: 0, data: subscriptions }).expect(200)).body).toEqual({ revision: 1 })
+    await request(app).put('/api/sync/subscriptions').send({ baseRevision: 0, data: subscriptions }).expect(409)
+    await request(app).put('/api/sync/subscriptions').send({ baseRevision: 1, data: preferences }).expect(400)
+    await request(app).put('/api/sync/preferences').send({ baseRevision: 0, data: subscriptions }).expect(400)
+    expect((await request(app).put('/api/sync/preferences').send({ baseRevision: 0, data: preferences }).expect(200)).body).toEqual({ revision: 1 })
+    expect((await request(app).put('/api/sync/bank-email').send({ baseRevision: 0, data: { gmailAddress: 'a@b.co' } }).expect(200)).body).toEqual({ revision: 1 })
+    await request(app).get('/api/sync/unknown').expect(400)
+    await request(app).get('/api/sync/subscriptions').set('x-test-user', 'user_other').expect(403)
+    await request(app).get('/api/sync/subscriptions').set('x-test-user', 'anonymous').expect(401)
+
+    await request(app).delete('/api/account/data').set('x-kinsen-data-generation', '0').expect(200)
+    expect((await request(app).get('/api/sync/subscriptions').expect(200)).body).toEqual({ revision: 2, data: null })
+    expect((await request(app).get('/api/sync/preferences').expect(200)).body).toEqual({ revision: 1, data: preferences })
+    expect((await request(app).get('/api/sync/bank-email').expect(200)).body.revision).toBe(1)
+  })
+
   it('claims an unclaimed owner just like other protected GET routes', async () => {
     const getPrices = vi.fn().mockResolvedValue(prices)
     app = createApiApp(new SqliteBudgetRepository(database), testAuth, undefined, { getPrices })

@@ -7,6 +7,11 @@ import { AppShell } from './shared/components/AppShell'
 import { RouteSkeleton } from './shared/components/RouteSkeleton'
 import { UpdatePrompt } from './shared/components/UpdatePrompt'
 import { disconnectMcpBridge } from './infrastructure/mcp/browser-bridge'
+import { startDocumentSync } from './shared/sync/document-sync'
+// Imported up front (not with their lazy pages) so every synced document is registered before syncing starts.
+import './features/subscriptions/subscription-store'
+import './features/settings/bank-email-config'
+import './shared/state/settings-store'
 
 const DashboardPage = lazy(() => import('./features/dashboard/DashboardPage').then(({ DashboardPage }) => ({ default: DashboardPage })))
 const ReportsPage = lazy(() => import('./features/reports/ReportsPage').then(({ ReportsPage }) => ({ default: ReportsPage })))
@@ -146,6 +151,7 @@ function RouteContent() {
 function BudgetApplication() {
   const { userId } = useAuth()
   useEffect(() => disconnectMcpBridge, [userId])
+  useEffect(() => startDocumentSync(), [userId])
 
   return (
     <BrowserRouter>

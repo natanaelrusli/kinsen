@@ -130,7 +130,8 @@ describe('BackupSettings', () => {
   it('states exactly what is replaced where and never claims the safety file was downloaded', async () => {
     await openDialog()
     expect(screen.getByText(/on this device and on the server/)).toBeInTheDocument()
-    expect(screen.getByText(/replaced on this device only/)).toBeInTheDocument()
+    expect(screen.getByText(/subscriptions and preferences on this device and on the server/)).toBeInTheDocument()
+    expect(screen.getByText(/Notifications stay off until you turn them back on in this browser/)).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/was downloaded/i)
   })
 

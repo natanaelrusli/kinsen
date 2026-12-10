@@ -6,7 +6,8 @@ import { createBackup, createSampleSnapshot, parseBackup, type AssetData, type B
 import { budgetRepository as apiRepository } from '../../infrastructure/repositories/api-budget-repository'
 import { budgetRepository as dexie } from '../../infrastructure/repositories/dexie-budget-repository'
 import { useAssetStore } from '../../shared/state/asset-store'
-import { defaultPreferences, useSettingsStore } from '../../shared/state/settings-store'
+import { defaultPreferences, preferencesSync, useSettingsStore } from '../../shared/state/settings-store'
+import { subscriptionSync, useSubscriptionStore } from '../subscriptions/subscription-store'
 import { readSubscriptions, subscriptionStorageKey } from '../subscriptions/subscription-storage'
 import { applyBackup } from './backup-service'
 
@@ -147,6 +148,9 @@ describe.skipIf(!api)('restore against the real API app', () => {
     expect(useSettingsStore.getState().colorMode).toBe('dark')
     expect(JSON.parse(window.localStorage.getItem('kinsen-preferences') ?? '{}')).toMatchObject({ colorMode: 'dark', themeColor: 'ocean' })
 
+    // The restore reached the server's subscriptions too, so another device would see them.
+    expect(ids((await json('/api/sync/subscriptions')).body.data)).toEqual(['y-sub'])
+
     // A following normal sync (budget + assets) changes nothing.
     await apiRepository.seedIfEmpty(budgetY)
     await vi.waitFor(() => expect(apiRepository.getSyncStatus()).toBe('SYNCED'))
@@ -154,6 +158,35 @@ describe.skipIf(!api)('restore against the real API app', () => {
     await expectDeviceAndServerHold(expectedY)
     expect(await getAssets()).toEqual(afterAssets)
     expect(await dexie.getPendingOperations()).toHaveLength(0)
+  })
+
+  it('shows one device’s subscriptions and preferences on another, and an account reset empties only the subscriptions', async () => {
+    // Device A.
+    useSubscriptionStore.getState().save([subscription('netflix', 'home')])
+    useSettingsStore.getState().setThemeColor('ocean')
+    await vi.waitFor(async () => {
+      expect(ids((await json('/api/sync/subscriptions')).body.data ?? [])).toEqual(['netflix'])
+      expect((await json('/api/sync/preferences')).body.data?.themeColor).toBe('ocean')
+    })
+    await vi.waitFor(() => expect(subscriptionSync.hasUnsyncedChanges() || subscriptionSync.isSyncing() || preferencesSync.isSyncing()).toBe(false))
+
+    // Device B: nothing stored yet.
+    window.localStorage.clear()
+    useSubscriptionStore.setState({ subscriptions: [] })
+    useSettingsStore.setState({ ...defaultPreferences, persistenceStatus: 'saved' })
+    await Promise.all([subscriptionSync.sync(), preferencesSync.sync()])
+    expect(ids(useSubscriptionStore.getState().subscriptions)).toEqual(['netflix'])
+    expect(ids(readSubscriptions())).toEqual(['netflix'])
+    expect(useSettingsStore.getState().themeColor).toBe('ocean')
+
+    // The account is reset from device A: B drops the subscriptions on its next sync and keeps its appearance.
+    const generation = (await getBudget()).dataGeneration
+    expect((await json('/api/account/data', { method: 'DELETE', headers: { 'x-kinsen-data-generation': String(generation) } })).status).toBe(200)
+    await subscriptionSync.sync()
+    expect(useSubscriptionStore.getState().subscriptions).toEqual([])
+    expect(readSubscriptions()).toEqual([])
+    await preferencesSync.sync()
+    expect(useSettingsStore.getState().themeColor).toBe('ocean')
   })
 
   it('converges when a later step fails after the budget was already replaced', async () => {

@@ -60,6 +60,11 @@ type TransactionRow = {
   created_at: number | null
 }
 
+export const syncDocumentKeys = ['subscriptions', 'preferences', 'bank-email'] as const
+export type SyncDocumentKey = (typeof syncDocumentKeys)[number]
+/** An account reset empties budget data, so subscriptions (which belong to it) go too; appearance and mailbox settings survive. */
+const resetSyncDocumentKeys: readonly SyncDocumentKey[] = ['subscriptions']
+
 type AppOwnerRow = {
   user_id: string
   data_generation: number
@@ -130,6 +135,7 @@ export class SqliteBudgetRepository {
         DELETE FROM budget_period;
         UPDATE asset_snapshot SET revision = revision + 1, data = 'null' WHERE singleton = 1;
         UPDATE electricity_snapshot SET revision = revision + 1, data = 'null' WHERE singleton = 1;
+        UPDATE sync_document SET revision = revision + 1, data = 'null' WHERE key IN (${resetSyncDocumentKeys.map((key) => `'${key}'`).join(', ')});
         UPDATE app_owner SET data_generation = data_generation + 1 WHERE singleton = 1;
       `)
       return this.getDataGeneration()
@@ -153,6 +159,24 @@ export class SqliteBudgetRepository {
   /** Returns the new revision, or null when baseRevision is stale. */
   saveElectricitySnapshot(data: unknown, baseRevision: number): number | null {
     return this.writeSnapshot('electricity_snapshot', data, baseRevision)
+  }
+
+  /** Small per-account documents (subscriptions, preferences, ...) synced whole with an optimistic revision. */
+  getSyncDocument(key: SyncDocumentKey): { revision: number; data: unknown | null } {
+    const row = this.database.prepare('SELECT revision, data FROM sync_document WHERE key = ?').get(key) as { revision: number; data: string } | undefined
+    return row ? { revision: row.revision, data: JSON.parse(row.data) } : { revision: 0, data: null }
+  }
+
+  /** Returns the new revision, or null when baseRevision is stale. */
+  saveSyncDocument(key: SyncDocumentKey, data: unknown, baseRevision: number): number | null {
+    return this.inTransaction(() => {
+      const current = this.getSyncDocument(key).revision
+      if (current !== baseRevision) return null
+      this.database.prepare(
+        'INSERT INTO sync_document (key, revision, data) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET revision = excluded.revision, data = excluded.data',
+      ).run(key, current + 1, JSON.stringify(data))
+      return current + 1
+    })
   }
 
   // `table` is a closed union of constants, never user input.
