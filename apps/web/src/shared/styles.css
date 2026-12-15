@@ -1517,3 +1517,6 @@ a:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
 .settings-mobile-detail .settings-header { display: none; }
 .settings-back { align-self: flex-start; margin-inline-start: calc(var(--spacing-2) * -1); color: var(--color-accent); }
 .settings-mobile-detail .settings-detail { padding: var(--spacing-4); }
+
+.budget-proposal { margin-block-end: var(--spacing-4); }
+.budget-proposal-list { margin: 0; padding: 0; list-style: none; }

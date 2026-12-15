@@ -2,8 +2,9 @@ import type { BudgetOverview, DateOnly } from './model.js'
 import { addDays, compareDates, daysBetween } from './date-only.js'
 import { calculateLifetimeMetrics, type TokenObservation } from './electricity.js'
 import { summarizeSubscriptions } from './subscriptions.js'
+import { recommendBudget, shouldProposeBudget } from './budget-recommendation.js'
 
-export type AttentionKind = 'commitment' | 'subscription' | 'trial' | 'electricity' | 'log-spending'
+export type AttentionKind = 'commitment' | 'subscription' | 'trial' | 'electricity' | 'log-spending' | 'budget-review'
 export type AttentionLevel = 'urgent' | 'soon' | 'info'
 
 export interface AttentionItem {
@@ -139,6 +140,17 @@ export function collectAttention(overview: BudgetOverview, options: AttentionOpt
         detail: 'Top up your electricity token soon', dueDate: m.predictedDepletionDate, amount: null, href: '/electricity',
       })
     }
+  }
+
+  // End-of-cycle budget review: only when the suggestion would actually change something.
+  if (snapshot.period && shouldProposeBudget(snapshot.period, today)) {
+    const proposal = recommendBudget(snapshot, today)
+    const changed = proposal?.items.filter(i => i.delta !== 0).length ?? 0
+    if (proposal && changed > 0) items.push({
+      id: `budget-review:${snapshot.period.id}:${snapshot.period.startDate}`, kind: 'budget-review', level: 'info',
+      title: proposal.rollsForward ? 'Your budget cycle ended' : 'Review your budget for this cycle',
+      detail: `${changed} suggested ${changed === 1 ? 'change' : 'changes'} based on last month's spending`, dueDate: null, amount: null, href: '/budget',
+    })
   }
 
   // Gentle spending log nudge.

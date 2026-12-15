@@ -12,6 +12,10 @@ export type Release = {
  * the entry matching the running build as "Current".
  */
 export const releases: Release[] = [
+  { version: 'v1.28.0', date: '2026-12-15', title: 'End-of-cycle budget suggestions', changes: [
+    { kind: 'new', text: 'When a budget cycle ends, Kinsen suggests new category amounts based on last month’s spending, with the reason for each change.' },
+    { kind: 'new', text: 'A reminder on the dashboard points you to the suggestions. Nothing changes until you review and save.' },
+  ] },
   { version: 'v1.27.0', date: '2026-12-10', title: 'Subscription logos and changelog', changes: [
     { kind: 'new', text: 'Subscriptions now show the service logo, found automatically from the name you type.' },
     { kind: 'new', text: 'What’s new page, opened from the version at the bottom left of the sidebar.' },

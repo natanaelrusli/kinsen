@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { z } from 'zod'
-import { createSampleSnapshot, type BudgetPeriod, type Category, type DateOnly, type ReserveLogEntry } from '@kinsen/budget-domain'
+import { createSampleSnapshot, recommendBudget, shouldProposeBudget, type BudgetPeriod, type Category, type DateOnly, type ReserveLogEntry } from '@kinsen/budget-domain'
 import { parseDateOnly } from '@kinsen/budget-domain/date-only'
 import { formatDate, localToday } from '../../shared/format/date'
 import { formatIdr } from '../../shared/format/money'
@@ -20,6 +20,7 @@ import { Switch } from '@astryxdesign/core/Switch'
 import { CategoryIcon, CategoryIconField } from '../../shared/components/CategoryIcon'
 import { useBudgetStore } from '../../shared/state/budget-store'
 import { ConfirmationDialog } from '../../shared/components/ConfirmationDialog'
+import { BudgetProposalCard } from './BudgetProposalCard'
 
 const dateSchema = z.string().refine((value) => {
   try { parseDateOnly(value); return true } catch { return false }
@@ -74,6 +75,11 @@ const MAX_RESERVE_LOG = 50
 function readColdMoneyPreference(): boolean {
   try { return window.localStorage.getItem(COLD_MONEY_PREF_KEY) !== 'off' } catch { return true }
 }
+
+const PROPOSAL_DISMISSED_KEY = 'kinsen.budgetProposalDismissed'
+const proposalKey = (period: BudgetPeriod) => `${period.id}:${period.startDate}`
+function readProposalDismissed(): string | null { try { return window.localStorage.getItem(PROPOSAL_DISMISSED_KEY) } catch { return null } }
+function writeProposalDismissed(key: string): void { try { window.localStorage.setItem(PROPOSAL_DISMISSED_KEY, key) } catch { /* only hides the card on this device */ } }
 
 function writeColdMoneyPreference(on: boolean): void {
   try { window.localStorage.setItem(COLD_MONEY_PREF_KEY, on ? 'on' : 'off') } catch { /* preference is a convenience only */ }
@@ -142,6 +148,34 @@ export function BudgetPage() {
     ...(snapshot?.transactions.map((transaction) => transaction.categoryId) ?? []),
     ...(snapshot?.plannedExpenses.map((expense) => expense.categoryId) ?? []),
   ]), [snapshot])
+
+  const [dismissedProposal, setDismissedProposal] = useState<string | null>(readProposalDismissed)
+  const savedPeriod = snapshot?.period ?? null
+  const autoColdPreference = values.autoColdMoney !== false
+  // Cheap: one pass over transactions, and only while a cycle has just ended or just begun.
+  const proposal = useMemo(() => {
+    if (!snapshot || !savedPeriod || !shouldProposeBudget(savedPeriod, localToday())) return null
+    if (dismissedProposal === proposalKey(savedPeriod)) return null
+    return recommendBudget(snapshot, localToday(), { reserveFloor: autoColdPreference ? 0 : savedPeriod.reserveAmount })
+  }, [snapshot, savedPeriod, dismissedProposal, autoColdPreference])
+
+  function applyProposal() {
+    if (!proposal) return
+    const byId = new Map(proposal.items.map((item) => [item.categoryId, item.suggested]))
+    ;(values.categories ?? []).forEach((category, index) => {
+      const suggested = byId.get(category.id)
+      if (suggested !== undefined) setValue(`categories.${index}.allocation`, suggested, { shouldDirty: true, shouldValidate: true })
+    })
+    if (proposal.rollsForward) {
+      setValue('startDate', proposal.target.startDate, { shouldDirty: true, shouldValidate: true })
+      setValue('endDate', proposal.target.endDate, { shouldDirty: true, shouldValidate: true })
+    }
+    if (savedPeriod) { writeProposalDismissed(proposalKey(savedPeriod)); setDismissedProposal(proposalKey(savedPeriod)) }
+  }
+  function dismissProposal() {
+    if (!savedPeriod) return
+    writeProposalDismissed(proposalKey(savedPeriod)); setDismissedProposal(proposalKey(savedPeriod))
+  }
 
   const total = Number(values.totalAmount) || 0
   const assigned = assignedTotal(values.categories ?? [])
@@ -231,6 +265,7 @@ export function BudgetPage() {
     <Stack as="section" className="budget-page" gap={0}>
       <PageHeader eyebrow="YOUR PLAN" title="Budget settings" description={snapshot?.period?.isSample ? 'A starter plan is ready. Shape it around the money you actually have.' : `Set the limits that keep this period safe. Current period: ${dateRange}.`} />
       {snapshot?.period?.isSample && <aside className="sample-note"><span className="sample-note-mark" aria-hidden="true">i</span><p><strong>Starter budget</strong> — these amounts are examples. Save your own plan to make it yours.</p></aside>}
+      {proposal && <BudgetProposalCard proposal={proposal} categories={snapshot.categories} onApply={applyProposal} onDismiss={dismissProposal} />}
       <form className="budget-form budget-simple" onSubmit={onSubmit} noValidate>
         <section className="form-section" aria-labelledby="budget-period-title">
           <Stack className="section-title-row" direction="horizontal" align="end" justify="between" gap={3}>
