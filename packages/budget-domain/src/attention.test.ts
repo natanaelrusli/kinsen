@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calculateOverview, createSampleSnapshot, collectAttention, type BudgetSnapshot, type PlannedExpense, type TokenObservation, type Transaction } from './index.js'
+import { calculateOverview, createSampleSnapshot, collectAttention, type BudgetSnapshot, type DateOnly, type PlannedExpense, type TokenObservation, type Transaction } from './index.js'
 
 const TODAY = '2026-12-10'
 
@@ -149,5 +149,19 @@ describe('collectAttention sample budget', () => {
     const sample = { ...createSampleSnapshot(TODAY), transactions: [] }
     const items = collectAttention(calculateOverview(sample, TODAY), { electricityObservations: obs([['2026-12-06', 100], ['2026-12-10', 10]]), remindLogSpending: true })
     expect(items.map(i => i.kind)).toEqual(['electricity', 'log-spending'])
+  })
+})
+
+describe('budget-review attention', () => {
+  it('nudges once a cycle has ended and spending suggests a change, and not for the sample budget', async () => {
+    const { createSampleSnapshot } = await import('./sample.js')
+    const { calculateOverview } = await import('./engine.js')
+    const sample = createSampleSnapshot('2026-11-10' as DateOnly)
+    const category = sample.categories.find(c => c.bucket === 'FLEXIBLE')!
+    const base = { ...sample, period: { ...sample.period!, isSample: false, startDate: '2026-11-01' as DateOnly, endDate: '2026-11-30' as DateOnly }, plannedExpenses: [], subscriptions: [], transactions: [{ id: 'a', description: 'x', categoryId: category.id, amount: category.allocation * 2, date: '2026-11-03' as DateOnly }] }
+    const items = collectAttention(calculateOverview(base, '2026-12-01' as DateOnly))
+    expect(items.find(i => i.kind === 'budget-review')).toMatchObject({ href: '/budget', level: 'info' })
+    const asSample = collectAttention(calculateOverview({ ...base, period: { ...base.period, isSample: true } }, '2026-12-01' as DateOnly))
+    expect(asSample.some(i => i.kind === 'budget-review')).toBe(false)
   })
 })
