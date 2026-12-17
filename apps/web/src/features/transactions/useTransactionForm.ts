@@ -132,7 +132,7 @@ export function useTransactionForm({ open, initial = null, initialDate, linkedOc
     try {
       await runMutation((useCases) => useCases.saveTransaction(transaction, values.paidFromAssetId || null))
       if (makeDefault && values.paidFromAssetId) useSettingsStore.getState().setDefaultPaidFromAssetId(values.paidFromAssetId)
-      if (linkedAssetEntry || linkedCharge || values.paidFromAssetId) void useAssetStore.getState().refresh().catch(() => undefined)
+      if (linkedAssetEntry || linkedCharge || values.paidFromAssetId) void useAssetStore.getState().refreshAndSync().catch(() => undefined)
       if (!initial) {
         // The celebration replaces the toast whenever it will actually be visible.
         if (!celebrationShowsFeedback(useSettingsStore.getState())) toast({ body: 'Expense added', uniqueID: 'expense-added' })

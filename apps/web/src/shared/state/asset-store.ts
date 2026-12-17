@@ -79,7 +79,12 @@ export const hasUnsyncedAssetChanges = () => store.get(DIRTY_KEY) === '1'
 export const isAssetSyncInFlight = () => syncing !== null
 const set_ = (data: AssetData) => useAssetStore.setState({ data })
 const markDirtyAndSync = () => { store.set(DIRTY_KEY, '1'); return syncAssets() }
-if (typeof window !== 'undefined') window.addEventListener('online', () => { void syncAssets() })
+// Pull other devices' changes whenever the app returns to the foreground or the connection comes back, like the other synced documents.
+const syncIfReady = () => { if (useAssetStore.getState().status === 'ready') void syncAssets() }
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', syncIfReady)
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncIfReady() })
+}
 const emptyData: AssetData = { assets: [], assetEntries: [], valuations: [], liabilities: [], liabilityEntries: [] }
 const HOUR = 60 * 60 * 1000
 let epoch = 0
@@ -105,6 +110,8 @@ type AssetState = {
   goldErrors: Record<string, string>
   initialize: () => Promise<void>
   refresh: () => Promise<void>
+  /** For asset records changed outside this store (a linked expense): re-reads local data, then uploads it so other devices see it. */
+  refreshAndSync: () => Promise<void>
   runMutation: (operation: (useCases: AssetUseCases) => Promise<void>) => Promise<void>
   loadGoldPrices: (source: GoldPriceSource, force?: boolean) => Promise<GoldPriceResponse>
   refreshGoldPrices: (force?: boolean) => Promise<void>
@@ -149,6 +156,10 @@ export const useAssetStore = create<AssetState>((set, get) => ({
       set({ status: 'error', error: message(error) })
       throw error
     }
+  },
+  refreshAndSync: async () => {
+    await get().refresh()
+    await markDirtyAndSync()
   },
   runMutation: async (operation) => {
     const captured = epoch

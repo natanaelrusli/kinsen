@@ -31,7 +31,7 @@ export function useUndoableTransactionDelete(runMutation: RunMutation) {
       await runMutation((useCases) => useCases.deleteTransaction(transaction.id))
       setUndoTransaction(transaction)
       setUndoPaidFromAssetId(paidFromAssetId)
-      if (paidFromAssetId) void useAssetStore.getState().refresh().catch(() => undefined)
+      if (paidFromAssetId) void useAssetStore.getState().refreshAndSync().catch(() => undefined)
       setMessage(`Deleted “${transaction.description}”. Undo is available for 10 seconds.`)
       timeout.current = window.setTimeout(() => {
         setUndoTransaction(null)
@@ -56,7 +56,7 @@ export function useUndoableTransactionDelete(runMutation: RunMutation) {
         ? useCases.saveTransaction(transaction, undoPaidFromAssetId)
         : useCases.saveTransaction(transaction))
       setUndoTransaction(null)
-      if (undoPaidFromAssetId) void useAssetStore.getState().refresh().catch(() => undefined)
+      if (undoPaidFromAssetId) void useAssetStore.getState().refreshAndSync().catch(() => undefined)
       setUndoPaidFromAssetId(null)
       window.clearTimeout(timeout.current ?? undefined)
       timeout.current = null

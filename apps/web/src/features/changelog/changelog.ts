@@ -12,6 +12,11 @@ export type Release = {
  * the entry matching the running build as "Current".
  */
 export const releases: Release[] = [
+  { version: 'v1.28.1', date: '2026-12-17', title: 'Safe-to-spend matches across devices', changes: [
+    { kind: 'fixed', text: 'Safe to spend today now matches between your phone and computer: expenses paid from an account update your cash on every device.' },
+    { kind: 'fixed', text: 'Your accounts refresh when you return to the app, so you no longer need to reload to see changes from another device.' },
+    { kind: 'fixed', text: 'The daily number recalculates when the date changes, even if the app was left open overnight.' },
+  ] },
   { version: 'v1.28.0', date: '2026-12-15', title: 'End-of-cycle budget suggestions', changes: [
     { kind: 'new', text: 'When a budget cycle ends, Kinsen suggests new category amounts based on last month’s spending, with the reason for each change.' },
     { kind: 'new', text: 'A reminder on the dashboard points you to the suggestions. Nothing changes until you review and save.' },
