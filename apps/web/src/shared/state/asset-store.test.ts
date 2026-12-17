@@ -4,7 +4,7 @@ import { createGoldValuation, type AssetAccount, type GoldPriceQuote, type GoldP
 import { budgetRepository } from '../../infrastructure/repositories/dexie-budget-repository'
 import { BudgetApiClient } from '../../infrastructure/api/budget-api-client'
 import { localToday } from '../format/date'
-import { useAssetStore } from './asset-store'
+import { isAssetSyncInFlight, useAssetStore } from './asset-store'
 
 const today = localToday()
 function holding(id: string, source: GoldPriceSource = 'logammulia'): AssetAccount {
@@ -184,5 +184,33 @@ describe('asset sync against an emptied server', () => {
     await useAssetStore.getState().initialize()
     expect(put).toHaveBeenCalledWith(local, 5)
     expect((await budgetRepository.getAssetData()).assets).toHaveLength(1)
+  })
+})
+
+describe('cross-device sync', () => {
+  it('uploads the asset data after an expense linked to an account, and re-syncs when the app returns to the foreground', async () => {
+    const getAssets = vi.spyOn(BudgetApiClient.prototype, 'getAssets').mockResolvedValue({ data: null, revision: 0 })
+    const putAssets = vi.spyOn(BudgetApiClient.prototype, 'putAssets').mockResolvedValue({ revision: 1 })
+    await seed(holding('gold'))
+    vi.spyOn(BudgetApiClient.prototype, 'getGoldPrices').mockRejectedValue(new Error('offline'))
+    await useAssetStore.getState().initialize()
+    await vi.waitFor(() => expect(putAssets).toHaveBeenCalled())
+    putAssets.mockClear()
+    getAssets.mockClear()
+
+    // Another device emptied the accounts; foregrounding adopts that copy without a reload.
+    const emptied = { assets: [], assetEntries: [], valuations: [], liabilities: [], liabilityEntries: [] }
+    getAssets.mockResolvedValue({ data: emptied, revision: 5 })
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.waitFor(() => expect(useAssetStore.getState().data.assets).toHaveLength(0))
+    await vi.waitFor(() => expect(isAssetSyncInFlight()).toBe(false))
+
+    // A change made outside the store (a linked expense) is uploaded, not just re-read.
+    await budgetRepository.createAsset(holding('local'), { valuation: createGoldValuation(holding('local'), response('logammulia').quotes[0]!, today, 1, 'local-open') })
+    getAssets.mockResolvedValue({ data: emptied, revision: 5 })
+    putAssets.mockClear()
+    await useAssetStore.getState().refreshAndSync()
+    expect(putAssets).toHaveBeenCalledTimes(1)
+    expect(putAssets.mock.calls[0]![0].assets.map((asset: AssetAccount) => asset.id)).toEqual(['local'])
   })
 })

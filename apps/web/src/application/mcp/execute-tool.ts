@@ -50,11 +50,11 @@ export async function executeMcpTool(name: string, args: unknown, signal?: Abort
       break
     case 'kinsen_save_transaction':
       await budget.runMutation(uc => uc.saveTransaction(call.arguments.transaction, call.arguments.paidFromAssetId))
-      await assets.refresh()
+      await assets.refreshAndSync()
       break
     case 'kinsen_delete_transaction':
       await budget.runMutation(uc => uc.deleteTransaction(call.arguments.id))
-      await assets.refresh()
+      await assets.refreshAndSync()
       break
     case 'kinsen_save_commitment':
       await budget.runMutation(uc => uc.savePlannedExpense(call.arguments.expense))

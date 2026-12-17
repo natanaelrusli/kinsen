@@ -26,6 +26,7 @@ import { TransactionForm } from '../../features/transactions/TransactionForm'
 import { SyncConflictBanner } from './SyncConflictBanner'
 import { useQuickAddStore } from '../state/quick-add-store'
 import { colorModeOptions, defaultMobileNavIds, useSettingsStore, type ColorMode } from '../state/settings-store'
+import { localToday } from '../format/date'
 
 type Destination = {
   id: string
@@ -658,6 +659,23 @@ export function AppShell() {
       window.removeEventListener('offline', setConnection)
     }
   }, [getToken, initialize, initializeAssets])
+  // The overview is calculated for one date: recalculate when the day changes (at midnight, or on return to a tab left open overnight).
+  useEffect(() => {
+    let timer: number | undefined
+    const refreshIfNewDay = () => {
+      const { overview, status } = useBudgetStore.getState()
+      if (status === 'ready' && overview && overview.today !== localToday()) void useBudgetStore.getState().refresh().catch(() => undefined)
+    }
+    const scheduleMidnight = () => {
+      const now = new Date()
+      const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1)
+      timer = window.setTimeout(() => { refreshIfNewDay(); scheduleMidnight() }, nextMidnight.getTime() - now.getTime())
+    }
+    const onVisible = () => { if (document.visibilityState === 'visible') refreshIfNewDay() }
+    scheduleMidnight()
+    document.addEventListener('visibilitychange', onVisible)
+    return () => { window.clearTimeout(timer); document.removeEventListener('visibilitychange', onVisible) }
+  }, [])
   useEffect(() => budgetRepository.subscribeAccountDataChanges(() => {
     void useBudgetStore.getState().refresh().catch(() => undefined)
     void useAssetStore.getState().refresh().catch(() => undefined)
