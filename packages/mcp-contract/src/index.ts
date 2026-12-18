@@ -47,6 +47,8 @@ const valuation = z.strictObject({
 const liability = z.strictObject({
   id, name: text, type: z.enum(['CREDIT_CARD', 'PAY_LATER', 'INSTALLMENT', 'LOAN', 'OTHER']),
   institution: z.string().max(500), nativeCurrency: text, notes: note, createdAt: date, archivedAt: date.optional(),
+  statementDay: z.number().int().min(1).max(31).optional().describe('Credit cards: day of month the statement closes.'),
+  dueDay: z.number().int().min(1).max(31).optional().describe('Credit cards: day of month the bill is due. Set together with statementDay.'),
 })
 const observation = z.strictObject({
   id, date, sequence: amount, remainingMilliKwh: amount, refillMilliKwh: amount.nullable(),

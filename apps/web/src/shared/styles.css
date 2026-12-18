@@ -340,6 +340,19 @@ a:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
 .liability-row-main span { color: var(--muted); font-size: var(--font-size-sm); overflow-wrap: anywhere; }
 .liability-row-main strong { color: var(--ink-strong); font-size: var(--font-size-sm); overflow-wrap: anywhere; }
 .liability-row-value { flex: 0 0 auto; color: var(--rust); font-size: var(--font-size-sm); font-variant-numeric: tabular-nums; }
+/* Credit cards are drawn as a card: 85.6 x 54 mm proportions, chip, and the same dark surface as the dashboard hero. */
+.liability-row.is-credit-card { flex-direction: column; align-items: stretch; gap: var(--spacing-2); border-bottom: 0; padding-inline: 0; }
+.liability-row.is-credit-card .asset-row-actions { justify-content: flex-end; }
+.credit-card-face { position: relative; overflow: hidden; width: min(100%, 380px); aspect-ratio: 1.586; justify-content: space-between; padding: var(--spacing-5); border-radius: var(--radius-lg); background: linear-gradient(135deg, var(--green-dark), color-mix(in srgb, var(--green-dark) 70%, black)); box-shadow: var(--shadow); color: var(--color-text-inverse); }
+.credit-card-face::after { position: absolute; top: -40%; right: -25%; width: 80%; aspect-ratio: 1; border: 1px solid color-mix(in srgb, var(--lime) 18%, transparent); border-radius: 50%; box-shadow: 0 0 0 var(--spacing-6) color-mix(in srgb, var(--lime) 4%, transparent); content: ""; pointer-events: none; }
+.credit-card-face > * { position: relative; z-index: 1; }
+.credit-card-issuer { color: var(--color-text-inverse); font-size: var(--font-size-base); font-weight: 700; letter-spacing: .02em; overflow-wrap: anywhere; }
+.credit-card-kind, .credit-card-label { color: var(--color-text-inverse-muted); font-size: var(--font-size-sm); font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.credit-card-chip { width: var(--spacing-9); height: var(--spacing-7); border-radius: var(--radius-element); background: linear-gradient(135deg, var(--color-background-yellow), color-mix(in srgb, var(--color-background-yellow) 55%, var(--color-text-yellow))); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-text-yellow) 40%, transparent); }
+.credit-card-contactless { width: var(--spacing-5); height: var(--spacing-5); border: 2px solid var(--color-text-inverse-muted); border-color: transparent var(--color-text-inverse-muted) transparent transparent; border-radius: 50%; transform: rotate(0deg); }
+.credit-card-balance { color: var(--color-text-inverse); font-size: clamp(22px, 5vw, 30px); font-weight: 600; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.credit-card-name { color: var(--color-text-inverse-secondary); font-size: var(--font-size-sm); font-weight: 650; letter-spacing: .06em; text-transform: uppercase; overflow-wrap: anywhere; }
+.credit-card-date { color: var(--color-text-inverse); font-size: var(--font-size-sm); font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .liability-history { margin-top: 7px; padding: 0 8px 8px; }
 .liability-history-toggle { min-height: 44px; padding: 0 7px; font-size: var(--font-size-sm); }
 .liability-activity-list { display: grid; }

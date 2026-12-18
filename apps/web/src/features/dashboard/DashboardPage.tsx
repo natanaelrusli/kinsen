@@ -117,6 +117,7 @@ export function DashboardPage() {
           <h2 id="safe-title">{formatIdr(safeToSpend?.amount ?? overview.safeToSpendToday)}</h2>
           <p>Without touching your Cold money or money already promised{subscriptionReserved > 0 ? <>, including <strong>{formatIdr(subscriptionReserved)}</strong> of unpaid subscriptions</> : null}.</p>
           {safeToSpend?.limitedByCash && <p className="safe-cash-limit" role="status">Limited by your daily-use cash ({formatIdr(safeToSpend.dailyUseCash)} as of {formatDate(safeToSpend.cashAsOf!, { day: 'numeric', month: 'short' })}). Your plan allows {formatIdr(safeToSpend.plan)}.</p>}
+          {safeToSpend && safeToSpend.cardBills > 0 && <p className="safe-cash-limit" role="status">Includes {formatIdr(safeToSpend.cardBills)} of credit card bills due before this period ends.</p>}
           <SafeToSpendExplainer overview={overview} safe={safeToSpend ?? undefined} />
           <div className="safe-card-bottom"><span><Icon name="calendar" size={15} />{overview.remainingDays} {overview.remainingDays === 1 ? 'day' : 'days'} left in this period</span><span>{period ? `${formatDate(period.startDate, { day: 'numeric', month: 'short' })} – ${formatDate(period.endDate, { day: 'numeric', month: 'short' })}` : 'Set a budget period'}</span></div>
         </section>
