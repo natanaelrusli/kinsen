@@ -19,7 +19,7 @@ describe('SafeToSpendExplainer', () => {
 
   it('shows the cash cap and the lower result when cash limits the plan', () => {
     const overview = calculateOverview(createSampleSnapshot(today), today)
-    const safe: SafeToSpendResult = { amount: 1000, plan: overview.safeToSpendToday, cashCap: 1000, limitedByCash: true, dailyUseCash: 5000, cashAsOf: today, cashStale: false }
+    const safe: SafeToSpendResult = { amount: 1000, plan: overview.safeToSpendToday, cashCap: 1000, limitedByCash: true, dailyUseCash: 5000, cashAsOf: today, cashStale: false, cardBills: 0 }
     render(<SafeToSpendExplainer overview={overview} safe={safe} />)
     fireEvent.click(screen.getByRole('button', { name: 'How is this calculated?' }))
     expect(screen.getByText('Your plan allows')).toBeInTheDocument()

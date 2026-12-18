@@ -3,13 +3,14 @@ import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Stack } from '@astryxdesign/core/Stack'
 import { useMemo, useState } from 'react'
 import type { AssetAccount, AssetData, DateOnly, LiabilityAccount, LiabilityEntry } from '@kinsen/budget-domain'
-import { deriveLiabilityBalance, liabilityTypeLabels } from '@kinsen/budget-domain'
+import { cardBillingSummary, deriveLiabilityBalance, hasBillingCycle, liabilityTypeLabels } from '@kinsen/budget-domain'
 import { ConfirmationDialog } from '../../shared/components/ConfirmationDialog'
 import { Icon } from '../../shared/components/Icon'
 import { RECORD_PAGE_SIZE, RecordPagination } from '../../shared/components/RecordPagination'
 import { formatDate } from '../../shared/format/date'
 import { formatIdr } from '../../shared/format/money'
 import { useAssetStore } from '../../shared/state/asset-store'
+import { CreditCardFace } from './CreditCardFace'
 import { LiabilityActivityForm, LiabilityForm, LiabilityPaymentForm } from './AssetForms'
 
 type AssetLiabilitiesSectionProps = {
@@ -25,19 +26,24 @@ type LiabilityRowProps = {
   balance: number
   latestEntry: LiabilityEntry | undefined
   hasCashAssets: boolean
+  /** Next statement and due dates, for cards with a bill date. */
+  billing: { statementDate: DateOnly; dueDate: DateOnly } | null
   onEdit: (liability: LiabilityAccount) => void
   onPayment: (liability: LiabilityAccount) => void
   onAddActivity: (liability: LiabilityAccount) => void
   onArchive: (liability: LiabilityAccount) => void
 }
 
-function LiabilityRow({ liability, balance, latestEntry, hasCashAssets, onEdit, onPayment, onAddActivity, onArchive }: LiabilityRowProps) {
-  return <article className="liability-row">
+function LiabilityRow({ liability, balance, latestEntry, hasCashAssets, billing, onEdit, onPayment, onAddActivity, onArchive }: LiabilityRowProps) {
+  const isCard = liability.type === 'CREDIT_CARD'
+  return <article className={isCard ? 'liability-row is-credit-card' : 'liability-row'}>
+    {isCard ? <CreditCardFace name={liability.name} institution={liability.institution} balance={balance} billing={billing} /> : <>
     <Stack className="liability-row-main">
       <strong>{liability.name}</strong>
       <span>{liability.institution}{latestEntry ? ` · updated ${formatDate(latestEntry.date, { day: 'numeric', month: 'short' })}` : ''}</span>
     </Stack>
     <strong className="liability-row-value">{formatIdr(balance)}</strong>
+    </>}
     <Stack direction="horizontal" className="asset-row-actions">
       <Button label={`Edit ${liability.name}`} className="icon-button" variant="ghost" type="button" aria-label={`Edit ${liability.name}`} onClick={() => onEdit(liability)} icon={<Icon name="edit" size={16} />} isIconOnly />
       <Button label={`Record payment for ${liability.name}`} className="icon-button" variant="ghost" type="button" aria-label={`Record payment for ${liability.name}`} isDisabled={balance <= 0 || !hasCashAssets} onClick={() => onPayment(liability)} icon={<Icon name="arrow-right" size={16} />} isIconOnly />
@@ -172,6 +178,7 @@ export function AssetLiabilitiesSection({ data, today, cashAssets, assetBalances
           balance={liabilityBalances.get(liability.id) ?? 0}
           latestEntry={liabilityEntriesByAccount.get(liability.id)?.[0]}
           hasCashAssets={cashAssets.length > 0}
+          billing={hasBillingCycle(liability) ? (({ nextStatementDate, nextDueDate }) => ({ statementDate: nextStatementDate, dueDate: nextDueDate }))(cardBillingSummary(liability, data.liabilityEntries, today, today)) : null}
           onEdit={(item) => { setEditingLiability(item); setLiabilityDialog(true) }}
           onPayment={setPaymentLiability}
           onAddActivity={(item) => { setLiabilityActivity(item); setSelectedLiabilityActivity(null) }}

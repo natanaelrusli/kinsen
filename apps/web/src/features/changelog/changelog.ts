@@ -12,6 +12,12 @@ export type Release = {
  * the entry matching the running build as "Current".
  */
 export const releases: Release[] = [
+  { version: 'v1.29.0', date: '2026-12-18', title: 'Credit card bill dates', changes: [
+    { kind: 'new', text: 'Credit cards now look like cards under Liabilities, showing what you owe and the next statement and due dates.' },
+    { kind: 'new', text: 'Set a statement date and payment due date on each credit card. Both are shown on the card.' },
+    { kind: 'improved', text: 'Safe to spend now accounts for card bills that fall due before your budget period ends, since that is when the cash actually leaves your account. Charges billed later do not reduce it yet.' },
+    { kind: 'improved', text: 'Existing cards keep working as before; edit one to add its bill dates.' },
+  ] },
   { version: 'v1.28.1', date: '2026-12-17', title: 'Safe-to-spend matches across devices', changes: [
     { kind: 'fixed', text: 'Safe to spend today now matches between your phone and computer: expenses paid from an account update your cash on every device.' },
     { kind: 'fixed', text: 'Your accounts refresh when you return to the app, so you no longer need to reload to see changes from another device.' },

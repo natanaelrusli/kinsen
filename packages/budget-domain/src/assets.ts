@@ -104,6 +104,10 @@ export interface LiabilityAccount {
   institution: string
   nativeCurrency: string
   notes?: string
+  /** Credit cards only: day of the month the statement closes (1-31; short months use their last day). */
+  statementDay?: number
+  /** Credit cards only: day of the month the bill is due (1-31). Falls in the month after the statement when not later than the statement day. */
+  dueDay?: number
   createdAt: DateOnly
   archivedAt?: DateOnly
 }
@@ -640,6 +644,11 @@ export function validateLiabilityAccount(liability: LiabilityAccount): void {
   currencyDigits(liability.nativeCurrency)
   if (liability.nativeCurrency !== 'IDR') throw new Error('Liability accounts must use IDR for reproducible net-worth totals.')
   if (liability.notes !== undefined && liability.notes.length > 1000) throw new Error('Liability notes must be 1,000 characters or fewer.')
+  for (const [label, day] of [['Statement day', liability.statementDay], ['Due day', liability.dueDay]] as const) {
+    if (day !== undefined && (!Number.isInteger(day) || day < 1 || day > 31)) throw new Error(`${label} must be a whole number from 1 to 31.`)
+  }
+  if ((liability.statementDay === undefined) !== (liability.dueDay === undefined)) throw new Error('Set both the statement day and the due day, or neither.')
+  if (liability.statementDay !== undefined && liability.type !== 'CREDIT_CARD') throw new Error('Only credit cards have a statement and due day.')
   parseDateOnly(liability.createdAt)
   if (liability.archivedAt) {
     parseDateOnly(liability.archivedAt)

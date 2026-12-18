@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm, type FieldPath } from 'react-hook-form'
+import { useForm, useWatch, type FieldPath } from 'react-hook-form'
 import { z } from 'zod'
 import type { AssetAccount, AssetEntry, AssetType, AssetPurpose, AssetValuation, DateOnly, LiabilityAccount, LiabilityEntry, LiabilityType } from '@kinsen/budget-domain'
 import { assetBalanceMode, assetTypeLabels, convertMinorUnitsToIdr, liabilityTypeLabels, parseAmountToMinorUnits, supportedAssetCurrencies } from '@kinsen/budget-domain'
@@ -616,7 +616,12 @@ export function TransferForm({ open, accounts, sourceAssetId, today = localToday
   />
 }
 
-const liabilitySchema = z.object({ name: z.string().trim().min(1, 'Add a liability name.').max(100), type: z.enum(LIABILITY_TYPES), institution: z.string().trim().min(1, 'Add a bank or provider.').max(100), notes: z.string().max(1000), openingAmount: z.string().min(1, 'Enter an opening balance.'), openingDate: dateOnly })
+const BILL_DAY_OPTIONS = Array.from({ length: 31 }, (_, index) => ({ value: String(index + 1), label: `Day ${index + 1}` }))
+const liabilitySchema = z.object({ name: z.string().trim().min(1, 'Add a liability name.').max(100), type: z.enum(LIABILITY_TYPES), institution: z.string().trim().min(1, 'Add a bank or provider.').max(100), statementDay: z.string(), dueDay: z.string(), notes: z.string().max(1000), openingAmount: z.string().min(1, 'Enter an opening balance.'), openingDate: dateOnly }).superRefine((values, context) => {
+  if (values.type !== 'CREDIT_CARD') return
+  if (!values.statementDay) context.addIssue({ code: 'custom', path: ['statementDay'], message: 'Choose the day your statement closes.' })
+  if (!values.dueDay) context.addIssue({ code: 'custom', path: ['dueDay'], message: 'Choose the day your bill is due.' })
+})
 
 export function LiabilityForm({ open, initial, today = localToday(), saving, onClose, onSave }: {
   open: boolean
@@ -627,8 +632,9 @@ export function LiabilityForm({ open, initial, today = localToday(), saving, onC
   onSave: (liability: LiabilityAccount, openingEntry?: LiabilityEntry) => Promise<void>
 }) {
   type Values = z.infer<typeof liabilitySchema>
-  const defaults: Values = { name: initial?.name ?? '', type: initial?.type ?? 'CREDIT_CARD', institution: initial?.institution ?? '', notes: initial?.notes ?? '', openingAmount: '0', openingDate: initial?.createdAt ?? today }
+  const defaults: Values = { name: initial?.name ?? '', type: initial?.type ?? 'CREDIT_CARD', institution: initial?.institution ?? '', statementDay: initial?.statementDay ? String(initial.statementDay) : '', dueDay: initial?.dueDay ? String(initial.dueDay) : '', notes: initial?.notes ?? '', openingAmount: '0', openingDate: initial?.createdAt ?? today }
   const { control, handleSubmit, reset, trigger, setError, getValues } = useForm<Values>({ resolver: zodResolver(liabilitySchema), defaultValues: defaults })
+  const selectedType = useWatch({ control, name: 'type' })
   const [submitError, setSubmitError] = useState<string | null>(null)
   useLayoutEffect(() => {
     if (!open) return
@@ -641,6 +647,7 @@ export function LiabilityForm({ open, initial, today = localToday(), saving, onC
       const liability: LiabilityAccount = {
         id: initial?.id ?? newId('liability'), name: values.name.trim(), type: values.type,
         institution: values.institution.trim(), nativeCurrency: 'IDR', createdAt: initial?.createdAt ?? values.openingDate,
+        ...(values.type === 'CREDIT_CARD' ? { statementDay: Number(values.statementDay), dueDay: Number(values.dueDay) } : {}),
         ...(values.notes.trim() ? { notes: values.notes.trim() } : {}),
         ...(initial?.archivedAt ? { archivedAt: initial.archivedAt } : {}),
       }
@@ -657,13 +664,17 @@ export function LiabilityForm({ open, initial, today = localToday(), saving, onC
     steps={[
       {
         label: 'Details',
-        fields: ['name', 'type', 'institution'],
+        fields: selectedType === 'CREDIT_CARD' ? ['name', 'type', 'institution', 'statementDay', 'dueDay'] : ['name', 'type', 'institution'],
         content: <>
           <AstryxTextField control={control} name="name" label="Name" maxLength={100} className="field" />
           <Stack direction="vertical" gap={3}>
             <AstryxSelectField control={control} name="type" label="Type" className="field" options={LIABILITY_TYPES.map((type) => ({ value: type, label: liabilityTypeLabels[type] }))} />
             <AstryxTextField control={control} name="institution" label="Bank / provider" maxLength={100} className="field" />
           </Stack>
+          {selectedType === 'CREDIT_CARD' && <Stack direction="vertical" gap={3}>
+            <AstryxSelectField control={control} name="statementDay" label="Statement date" description="Charges up to this day each month go on the bill." className="field" options={BILL_DAY_OPTIONS} placeholder="Choose a day" />
+            <AstryxSelectField control={control} name="dueDay" label="Payment due date" description="The day the bill leaves your account. Short months use their last day." className="field" options={BILL_DAY_OPTIONS} placeholder="Choose a day" />
+          </Stack>}
         </>,
       },
       {
