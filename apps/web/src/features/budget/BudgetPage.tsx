@@ -365,7 +365,7 @@ export function BudgetPage() {
             {[...reserveLog].reverse().map((entry) => (
               <li className="cold-money-log-item" key={entry.id}>
                 <span className="cold-money-log-date">{formatDate(entry.date, { day: 'numeric', month: 'short', year: 'numeric' })}</span>
-                <span className="cold-money-log-text">{entry.change > 0 ? 'Leftover moved to Cold money' : 'Assigned more, so Cold money gave it back'}</span>
+                <span className="cold-money-log-text">{entry.reason === 'EXPENSE' ? `Spent: ${entry.note ?? 'Expense'}` : entry.change > 0 ? 'Leftover moved to Cold money' : 'Assigned more, so Cold money gave it back'}</span>
                 <strong className="cold-money-log-amount">{entry.change > 0 ? '+' : '−'}{formatIdr(Math.abs(entry.change))}</strong>
                 <span className="cold-money-log-balance">Now {formatIdr(entry.reserveAfter)}</span>
               </li>

@@ -15,6 +15,7 @@ import './shared/state/settings-store'
 
 const DashboardPage = lazy(() => import('./features/dashboard/DashboardPage').then(({ DashboardPage }) => ({ default: DashboardPage })))
 const ReportsPage = lazy(() => import('./features/reports/ReportsPage').then(({ ReportsPage }) => ({ default: ReportsPage })))
+const CategoryExpensesPage = lazy(() => import('./features/reports/CategoryExpensesPage').then(({ CategoryExpensesPage }) => ({ default: CategoryExpensesPage })))
 const CalendarPage = lazy(() => import('./features/calendar/CalendarPage').then(({ CalendarPage }) => ({ default: CalendarPage })))
 const CommitmentsPage = lazy(() => import('./features/commitments/CommitmentsPage').then(({ CommitmentsPage }) => ({ default: CommitmentsPage })))
 const AnnualFundsPage = lazy(() => import('./features/annual-funds/AnnualFundsPage').then(({ AnnualFundsPage }) => ({ default: AnnualFundsPage })))
@@ -170,6 +171,7 @@ function BudgetApplication() {
             <Route path="subscriptions" element={<SubscriptionsPage />} />
             <Route path="activity" element={<TransactionsPage />} />
             <Route path="reports" element={<ReportsPage />} />
+            <Route path="reports/category/:categoryId" element={<CategoryExpensesPage />} />
             <Route path="budget" element={<BudgetPage />} />
             <Route path="assets" element={<AssetsPage />} />
             <Route path="assets/:assetId" element={<AssetDetailPage />} />

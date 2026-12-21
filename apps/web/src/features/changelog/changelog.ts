@@ -12,6 +12,11 @@ export type Release = {
  * the entry matching the running build as "Current".
  */
 export const releases: Release[] = [
+  { version: 'v1.30.0', date: '2026-12-21', title: 'Cold money expenses and category drill-down', changes: [
+    { kind: 'new', text: 'Spend from Cold money: pay an expense straight from your Cold money on the Dashboard. Your categories and Safe to spend stay the same.' },
+    { kind: 'new', text: 'Cold money expenses appear in the Cold money log on the Budget page.' },
+    { kind: 'new', text: 'In Reports, click a category to see its expenses in a table, for the same date range as the report.' },
+  ] },
   { version: 'v1.29.0', date: '2026-12-18', title: 'Credit card bill dates', changes: [
     { kind: 'new', text: 'Credit cards now look like cards under Liabilities, showing what you owe and the next statement and due dates.' },
     { kind: 'new', text: 'Set a statement date and payment due date on each credit card. Both are shown on the card.' },

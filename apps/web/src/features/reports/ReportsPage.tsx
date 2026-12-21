@@ -8,6 +8,7 @@ import { Stack } from '@astryxdesign/core/Stack'
 import { Switch } from '@astryxdesign/core/Switch'
 import { Heading, Text } from '@astryxdesign/core/Text'
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { DateOnly } from '@kinsen/budget-domain'
 import { addDays } from '@kinsen/budget-domain/date-only'
@@ -21,6 +22,7 @@ import { useSettingsStore } from '../../shared/state/settings-store'
 import { exportRangeOptions, resolveWindow, buildMutations, buildReport, type ExportRange } from '../export/export-data'
 import { buildCategoriesCsv, buildTransactionsCsv, csvBlob } from '../export/export-csv'
 import { buildReportView, customWindow } from './report-model'
+import { categoryExpensesPath } from './CategoryExpensesPage'
 
 type RangeChoice = ExportRange | 'CUSTOM'
 type ExportKind = 'report-pdf' | 'mutations-pdf' | 'transactions-csv' | 'categories-csv'
@@ -127,7 +129,7 @@ export function ReportsPage() {
           <Stack as="ul" className="reports-bars" gap={2}>
             {spentCategories.map((row) => (
               <li key={row.id} className="reports-bar-row">
-                <span className="reports-bar-name"><i style={{ background: row.color }} aria-hidden="true" />{row.name}</span>
+                <Link className="reports-bar-name" to={categoryExpensesPath(row.id, range, from, to, separate)} aria-label={`See ${row.name} expenses`}><i style={{ background: row.color }} aria-hidden="true" />{row.name}</Link>
                 <span className="reports-bar-track" aria-hidden="true">
                   <span className="reports-bar-fill" style={{ width: `${row.spent / maxCategory * 100}%`, background: row.color }} />
                 </span>
