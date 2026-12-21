@@ -14,7 +14,7 @@ const category = z.strictObject({
   allocation: amount, color: text, icon: z.string().regex(/^[a-z0-9-]{1,32}$/).optional(), defaultCadence: z.enum(['WEEKLY', 'MONTHLY']).optional(),
 })
 const reserveLogEntry = z.strictObject({
-  id, date, change: integer.refine(value => value !== 0), reserveAfter: amount, reason: z.literal('AUTO_LEFTOVER'),
+  id, date, change: integer.refine(value => value !== 0), reserveAfter: amount, reason: z.enum(['AUTO_LEFTOVER', 'EXPENSE']), note: z.string().trim().min(1).max(100).optional(),
 })
 const period = z.strictObject({
   id, totalAmount: amount, reserveAmount: amount, flexibleAllocation: amount, plannedAllocation: amount,

@@ -1400,6 +1400,8 @@ a:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
 .reports-bar-row { display: grid; grid-template-columns: minmax(110px, 180px) minmax(0, 1fr) minmax(150px, auto); align-items: center; gap: var(--spacing-3); padding-block: var(--spacing-1); }
 .reports-bar-name { display: flex; align-items: center; gap: var(--spacing-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reports-bar-name i { flex: 0 0 auto; width: var(--spacing-2); height: var(--spacing-2); border-radius: var(--radius-full); }
+.reports-bar-name { color: inherit; text-decoration: none; }
+.reports-bar-name:hover { text-decoration: underline; }
 .reports-bar-track { position: relative; height: var(--spacing-2); border-radius: var(--radius-full); background: var(--line); }
 .reports-bar-fill { display: block; height: 100%; min-width: 2px; border-radius: var(--radius-full); }
 .reports-bar-value { display: grid; text-align: right; font-variant-numeric: tabular-nums; }

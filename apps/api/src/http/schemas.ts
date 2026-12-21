@@ -17,7 +17,8 @@ export const reserveLogEntrySchema = z.object({
   date: dateOnly,
   change: z.number().int().safe().refine((value) => value !== 0),
   reserveAfter: amount,
-  reason: z.literal('AUTO_LEFTOVER'),
+  reason: z.enum(['AUTO_LEFTOVER', 'EXPENSE']),
+  note: z.string().trim().min(1).max(100).optional(),
 }).strict()
 
 export const periodSchema = z.object({

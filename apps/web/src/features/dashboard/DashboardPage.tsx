@@ -28,6 +28,7 @@ import { useGoldPriceRefresh } from '../assets/useGoldPriceRefresh'
 import { GoldValueStatus, valuationOrder } from '../assets/GoldValueDetails'
 import { CategoryIcon } from '../../shared/components/CategoryIcon'
 import { OverBudgetRecovery } from './OverBudgetRecovery'
+import { ColdMoneyExpenseDialog } from './ColdMoneyExpenseDialog'
 import { ExplainerDialog } from '../../shared/components/ExplainerDialog'
 import { SafeToSpendExplainer } from './SafeToSpendExplainer'
 import { NeedsAttentionCard } from './NeedsAttentionCard'
@@ -67,6 +68,7 @@ export function DashboardPage() {
   const snapshot = useBudgetStore((state) => state.snapshot)
   const overview = useBudgetStore((state) => state.overview)
   const runMutation = useBudgetStore((state) => state.runMutation)
+  const [coldExpenseOpen, setColdExpenseOpen] = useState(false)
   const assetStatus = useAssetStore((state) => state.status)
   const assetData = useAssetStore((state) => state.data)
   const subscriptions = useSubscriptionStore((state) => state.subscriptions)
@@ -128,13 +130,14 @@ export function DashboardPage() {
         </section>
       </div>
       {overview.health === 'OVER_BUDGET' && <OverBudgetRecovery overview={overview} />}
+      {period && <ColdMoneyExpenseDialog open={coldExpenseOpen} period={period} categories={snapshot.categories} onClose={() => setColdExpenseOpen(false)} />}
       {dashboardSections.attention && <NeedsAttentionCard />}
       <WeeklyPaceCard snapshot={snapshot} today={overview.today} />
 
       {dashboardSections.summary && <section className="stat-grid three-stats dashboard-stats" aria-label="Budget summary">
         <article className="stat-card"><span className="stat-label">Actual spending</span><strong>{formatIdr(overview.actualSpent)}</strong><span className="stat-detail">{period ? `of ${formatIdr(period.totalAmount)} total` : 'This period'}</span><ProgressBar className="app-progress-bar" value={period ? overview.actualSpent / period.totalAmount * 100 : 0} label="Actual spending as a portion of total budget" style={{'--color-accent': 'var(--green)'} as CSSProperties} isLabelHidden /></article>
         <article className="stat-card"><span className="stat-label">Outstanding commitments</span><strong>{formatIdr(overview.outstandingCommitments)}</strong><span className="stat-detail">Only unpaid amounts are reserved</span><Link color="inherit" className="stat-link" href="/commitments">See what’s coming <Icon name="arrow" size={14} /></Link></article>
-        <article className="stat-card"><span className="stat-label">Cold money</span><strong>{formatIdr(overview.protectedReserve)}</strong><span className="stat-detail">Kept out of today’s spending number</span><span className="reserve-status"><Icon name="check" size={14} />Protected</span></article>
+        <article className="stat-card"><span className="stat-label">Cold money</span><strong>{formatIdr(overview.protectedReserve)}</strong><span className="stat-detail">Kept out of today’s spending number</span><span className="reserve-status"><Icon name="check" size={14} />Protected</span>{period && period.reserveAmount > 0 && <Button label="Spend from Cold money" variant="ghost" size="sm" type="button" onClick={() => setColdExpenseOpen(true)} />}</article>
       </section>}
       {dashboardSections.overview && subscriptionSummary && <section className="section-block dashboard-assets-summary" aria-labelledby="dashboard-overview-title">
         <div className="section-heading"><div><p className="eyebrow">AT A GLANCE</p><h2 id="dashboard-overview-title">Spending overview</h2></div><Link className="text-link" color="inherit" href="/subscriptions">Subscriptions <Icon name="arrow" size={15} /></Link></div>
