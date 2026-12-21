@@ -34,6 +34,42 @@ describe('budget calculations and validation', () => {
     expect(overview.actualSpent).toBe(50)
     expect(overview.outstandingCommitments).toBe(190)
   })
+  describe('unlinked payments', () => {
+    const base = () => {
+      const data = snapshot()
+      data.transactions = []
+      data.plannedExpenses = [{ id: 'ps', name: 'PlayStation Plus', categoryId: 'plan', amount: 200, dueDate: '2024-01-03', cadence: null }]
+      return data
+    }
+    const paid = (data: BudgetSnapshot) => generateOccurrences(data).map(o => [o.dueDate, o.outstandingAmount, o.transactionCount])
+    it('counts a plain expense with the same amount, name and a nearby date as the payment, even in another category', () => {
+      const data = base()
+      data.transactions = [{ id: 'x', description: 'playstation plus', categoryId: 'daily', amount: 200, date: '2024-01-05' }]
+      expect(paid(data)).toEqual([['2024-01-03', 0, 1]])
+      expect(calculateOverview(data, '2024-01-06').outstandingCommitments).toBe(0)
+    })
+    it('ignores a different amount, name or a date far from the due date', () => {
+      for (const tx of [{ amount: 199 }, { description: 'Netflix' }, { date: '2024-01-25' }, { date: '2023-12-20' }]) {
+        const data = base()
+        data.transactions = [{ id: 'x', description: 'PlayStation Plus', categoryId: 'daily', amount: 200, date: '2024-01-03', ...tx }]
+        expect(paid(data)).toEqual([['2024-01-03', 200, 0]])
+      }
+    })
+    it('credits one expense to one renewal only', () => {
+      const data = base()
+      data.plannedExpenses = [{ id: 'ps', name: 'PlayStation Plus', categoryId: 'plan', amount: 200, dueDate: '2024-01-03', cadence: 'WEEKLY' }]
+      data.transactions = [{ id: 'x', description: 'PlayStation Plus', categoryId: 'daily', amount: 200, date: '2024-01-05' }]
+      expect(paid(data)).toEqual([['2024-01-03', 0, 1], ['2024-01-10', 200, 0]])
+    })
+    it('does not override an explicit payment link', () => {
+      const data = base()
+      data.transactions = [
+        { id: 'linked', description: 'other', categoryId: 'plan', amount: 50, date: '2024-01-03', plannedExpenseId: 'ps', plannedOccurrenceDate: '2024-01-03' },
+        { id: 'x', description: 'PlayStation Plus', categoryId: 'daily', amount: 200, date: '2024-01-05' },
+      ]
+      expect(paid(data)).toEqual([['2024-01-03', 150, 1]])
+    })
+  })
   it('uses inclusive remaining days and floors safe-to-spend', () => {
     const data = snapshot()
     data.transactions = [{ id: 'rounding', description: 'rounding', categoryId: 'daily', amount: 1, date: '2024-01-02' }]
