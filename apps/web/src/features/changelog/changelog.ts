@@ -12,6 +12,9 @@ export type Release = {
  * the entry matching the running build as "Current".
  */
 export const releases: Release[] = [
+  { version: 'v1.30.1', date: '2026-12-21', title: 'Smarter payment matching', changes: [
+    { kind: 'fixed', text: 'A subscription or commitment no longer shows as overdue when you already logged a matching expense: same amount, same name, and a date near the due date.' },
+  ] },
   { version: 'v1.30.0', date: '2026-12-21', title: 'Cold money expenses and category drill-down', changes: [
     { kind: 'new', text: 'Spend from Cold money: pay an expense straight from your Cold money on the Dashboard. Your categories and Safe to spend stay the same.' },
     { kind: 'new', text: 'Cold money expenses appear in the Cold money log on the Budget page.' },

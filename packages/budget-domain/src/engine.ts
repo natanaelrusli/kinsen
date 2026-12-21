@@ -66,20 +66,47 @@ export function validateSnapshot(snapshot: BudgetSnapshot): void {
 export function generateOccurrences(snapshot: BudgetSnapshot): PlannedOccurrence[] {
   if (!snapshot.period) return []
   const { startDate, endDate } = snapshot.period
-  const rows: PlannedOccurrence[] = []
+  const due: { expense: PlannedExpense; dueDate: DateOnly }[] = []
   const allExpenses = [...snapshot.plannedExpenses, ...subscriptionPlannedExpenses(snapshot.subscriptions ?? [])]
   for (const e of allExpenses) {
     const last = e.endDate && e.endDate < endDate ? e.endDate : endDate
     if (!e.cadence) {
-      if (e.dueDate >= startDate && e.dueDate <= last) rows.push(makeOccurrence(e, e.dueDate, snapshot.transactions))
+      if (e.dueDate >= startDate && e.dueDate <= last) due.push({ expense: e, dueDate: e.dueDate })
       continue
     }
-    for (const dueDate of recurrenceDates(e.dueDate, e.cadence, startDate, last)) rows.push(makeOccurrence(e, dueDate, snapshot.transactions))
+    for (const dueDate of recurrenceDates(e.dueDate, e.cadence, startDate, last)) due.push({ expense: e, dueDate })
   }
-  return rows.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.id.localeCompare(b.id))
+  // Oldest first, so an unlinked payment is credited to the earliest renewal it fits, and only once.
+  due.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.expense.id.localeCompare(b.expense.id))
+  const claimed = new Set<string>()
+  return due.map(({ expense, dueDate }) => makeOccurrence(expense, dueDate, snapshot.transactions, claimed))
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.id.localeCompare(b.id))
 }
-function makeOccurrence(e: PlannedExpense, dueDate: DateOnly, transactions: Transaction[]): PlannedOccurrence {
+
+/** Days before and after the due date in which a payment logged as a plain expense can still count toward a commitment. */
+const AUTO_MATCH_DAYS_BEFORE = 7
+const AUTO_MATCH_DAYS_AFTER = 14
+
+const normalizeName = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
+
+/**
+ * An expense that was never linked to a commitment still counts as its payment when it is clearly the
+ * same thing: the exact amount, a matching name (either contains the other), and a date near the due date.
+ */
+function isLikelyPayment(e: PlannedExpense, dueDate: DateOnly, t: Transaction): boolean {
+  if (t.plannedExpenseId || t.amount !== e.amount) return false
+  if (t.date < addDays(dueDate, -AUTO_MATCH_DAYS_BEFORE) || t.date > addDays(dueDate, AUTO_MATCH_DAYS_AFTER)) return false
+  const name = normalizeName(e.name)
+  const description = normalizeName(t.description)
+  return name.length > 0 && description.length > 0 && (description.includes(name) || name.includes(description))
+}
+
+function makeOccurrence(e: PlannedExpense, dueDate: DateOnly, transactions: Transaction[], claimed: Set<string>): PlannedOccurrence {
   const linked = transactions.filter(t => t.plannedExpenseId === e.id && t.plannedOccurrenceDate === dueDate)
+  if (linked.length === 0) {
+    const match = transactions.find(t => !claimed.has(t.id) && isLikelyPayment(e, dueDate, t))
+    if (match) { claimed.add(match.id); linked.push(match) }
+  }
   const fulfilledAmount = Math.min(e.amount, linked.reduce((sum, t) => sum + t.amount, 0))
   return { id: `${e.id}:${dueDate}`, plannedExpenseId: e.id, ...(e.subscriptionId ? { subscriptionId: e.subscriptionId } : {}), name: e.name, categoryId: e.categoryId, amount: e.amount, dueDate, cadence: e.cadence, fulfilledAmount, outstandingAmount: Math.max(0, e.amount - fulfilledAmount), transactionCount: linked.length }
 }
