@@ -67,7 +67,7 @@ describe('TransactionForm on mobile', () => {
     const user = userEvent.setup()
     render(<TransactionForm open onClose={vi.fn()} />)
 
-    await user.type(screen.getByRole('textbox', { name: 'Description' }), 'Kopi')
+    await user.type(screen.getByRole('combobox', { name: 'Description' }), 'Kopi')
     await user.type(screen.getByRole('textbox', { name: 'Amount' }), '25000')
     const category = screen.getAllByRole('radio', { name: /./ }).find((el) => el.closest('[aria-label="Category"]'))!
     await user.click(category)

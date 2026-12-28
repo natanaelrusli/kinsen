@@ -12,6 +12,12 @@ export type Release = {
  * the entry matching the running build as "Current".
  */
 export const releases: Release[] = [
+  { version: 'v1.31.0', date: '2026-12-28', title: 'Faster expense form', changes: [
+    { kind: 'new', text: 'Descriptions you used before are suggested as you type.' },
+    { kind: 'new', text: 'Search your categories when adding an expense, or create a new one straight from the search.' },
+    { kind: 'improved', text: 'On larger screens the expense form is wider, with your categories and what is left in each always in view.' },
+    { kind: 'improved', text: 'Saving an expense now shows a clear confirmation before the form closes.' },
+  ] },
   { version: 'v1.30.1', date: '2026-12-21', title: 'Smarter payment matching', changes: [
     { kind: 'fixed', text: 'A subscription or commitment no longer shows as overdue when you already logged a matching expense: same amount, same name, and a date near the due date.' },
   ] },

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
@@ -6,6 +6,7 @@ import { useToast } from '@astryxdesign/core/Toast'
 import type { Category, DateOnly, Transaction } from '@kinsen/budget-domain'
 import { parseDateOnly } from '@kinsen/budget-domain/date-only'
 import { formatIdr } from '../../shared/format/money'
+import { useIsMobile } from '../../shared/hooks/use-is-mobile'
 import { newId } from '../../shared/format/id'
 import { announceExpenseSaved } from '../../shared/components/Celebration'
 import { useBudgetStore } from '../../shared/state/budget-store'
@@ -22,6 +23,9 @@ export const transactionSchema = z.object({
   commitmentKey: z.string().optional(),
   paidFromAssetId: z.string(),
 })
+
+/** How long the "Saved" confirmation stays on the button before the form closes. */
+const SAVED_HOLD_MS = 700
 
 export type TransactionFormValues = z.infer<typeof transactionSchema>
 const TRANSACTION_FORM_FIELDS = [
@@ -47,6 +51,7 @@ export function useTransactionForm({ open, initial = null, initialDate, linkedOc
   const overview = useBudgetStore((state) => state.overview)
   const runMutation = useBudgetStore((state) => state.runMutation)
   const toast = useToast()
+  const isMobile = useIsMobile()
   const saving = useBudgetStore((state) => state.saving)
   const assetData = useAssetStore((state) => state.data)
   const assetStatus = useAssetStore((state) => state.status)
@@ -63,6 +68,7 @@ export function useTransactionForm({ open, initial = null, initialDate, linkedOc
     if (open && assetStatus === 'idle') void initializeAssets()
   }, [open, assetStatus, initializeAssets])
   const [makeDefault, setMakeDefault] = useState(false)
+  const [saved, setSaved] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [validationAttempt, setValidationAttempt] = useState(0)
   const period = snapshot?.period
@@ -91,13 +97,37 @@ export function useTransactionForm({ open, initial = null, initialDate, linkedOc
   /** Offered whenever an account is picked that is not already the default. */
   const canMakeDefault = Boolean(selectedAssetId) && selectedAssetId !== preferredAccountId && !creditCards.some((card) => card.id === selectedAssetId)
 
+  const openRef = useRef(open)
   useLayoutEffect(() => {
-    if (!open) return
+    openRef.current = open
+    if (open) setSaved(false)
+  }, [open])
+
+  useLayoutEffect(() => {
+    // The post-save account refresh changes paidFromAssetId; do not flash old values behind "Saved".
+    if (!open || saved) return
     setMakeDefault(false)
     setSubmitError(null)
     setValidationAttempt(0)
     reset(defaultValues)
-  }, [open, initial, initialDate, linkedOccurrence?.plannedExpenseId, linkedOccurrence?.dueDate, prefill?.description, prefill?.amount, paidFromAssetId, reset])
+  }, [open, saved, initial, initialDate, linkedOccurrence?.plannedExpenseId, linkedOccurrence?.dueDate, prefill?.description, prefill?.amount, paidFromAssetId, reset])
+
+  function announceSaved() {
+    if (initial) return
+    // The celebration replaces the toast whenever it will actually be visible.
+    if (!celebrationShowsFeedback(useSettingsStore.getState())) toast({ body: 'Expense added', uniqueID: 'expense-added' })
+    announceExpenseSaved()
+  }
+  const finishSaving = useEffectEvent(() => onClose())
+  useEffect(() => {
+    if (!open || !saved) return
+    const timer = window.setTimeout(finishSaving, SAVED_HOLD_MS)
+    return () => {
+      window.clearTimeout(timer)
+      // Runs however the form closes, so the feedback is not hidden behind the dialog backdrop.
+      announceSaved()
+    }
+  }, [open, saved])
 
   // Accounts load lazily; fill the default in once they arrive without wiping what the user already typed.
   useLayoutEffect(() => {
@@ -109,7 +139,9 @@ export function useTransactionForm({ open, initial = null, initialDate, linkedOc
     return typeof message === 'string' ? [{ name, label, message }] : []
   })
 
-  const eligibleOccurrences = occurrences.filter((item) => item.outstandingAmount > 0 || (initial?.plannedExpenseId === item.plannedExpenseId && initial.plannedOccurrenceDate === item.dueDate))
+  // While "Saved" shows, the refreshed budget must not drop the just-paid bill or the default toggle from view.
+  const savedCommitmentKey = saved ? getValues('commitmentKey') : undefined
+  const eligibleOccurrences = occurrences.filter((item) => item.outstandingAmount > 0 || `${item.plannedExpenseId}|${item.dueDate}` === savedCommitmentKey || (initial?.plannedExpenseId === item.plannedExpenseId && initial.plannedOccurrenceDate === item.dueDate))
   const categories = snapshot?.categories ?? []
   /** Short "Rp X left" / "Rp X over" text per category; categories without an allocation have none. */
   const categoryRemaining = Object.fromEntries((overview?.categorySummaries ?? []).flatMap(({ category, remainingAllocation, overspent }) =>
@@ -118,7 +150,8 @@ export function useTransactionForm({ open, initial = null, initialDate, linkedOc
   const onSubmit = handleSubmit(async (values) => {
     setSubmitError(null)
     setValidationAttempt(0)
-    if (!period) return
+    // A second submit while "Saved" shows would record the expense twice.
+    if (!period || saving || saved) return
     const [plannedExpenseId, plannedOccurrenceDate] = values.commitmentKey ? values.commitmentKey.split('|') : []
     const transaction: Transaction = {
       id: initial?.id ?? newId('transaction'),
@@ -133,12 +166,9 @@ export function useTransactionForm({ open, initial = null, initialDate, linkedOc
       await runMutation((useCases) => useCases.saveTransaction(transaction, values.paidFromAssetId || null))
       if (makeDefault && values.paidFromAssetId) useSettingsStore.getState().setDefaultPaidFromAssetId(values.paidFromAssetId)
       if (linkedAssetEntry || linkedCharge || values.paidFromAssetId) void useAssetStore.getState().refreshAndSync().catch(() => undefined)
-      if (!initial) {
-        // The celebration replaces the toast whenever it will actually be visible.
-        if (!celebrationShowsFeedback(useSettingsStore.getState())) toast({ body: 'Expense added', uniqueID: 'expense-added' })
-        announceExpenseSaved()
-      }
-      onClose()
+      // The form can be dismissed mid-save; then there is no button left to confirm on.
+      if (openRef.current) setSaved(true)
+      else announceSaved()
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : 'Expense could not be saved.')
     }
@@ -146,13 +176,15 @@ export function useTransactionForm({ open, initial = null, initialDate, linkedOc
     setSubmitError(null)
     setValidationAttempt((attempt) => attempt + 1)
     // The inline summary can sit off-screen on a phone, so surface the problem as a toast too.
+    // On desktop the summary is in view and takes focus, and a toast would cover the Save button.
+    if (!isMobile) return
     const labels = TRANSACTION_FORM_FIELDS.filter(({ name }) => invalid[name]).map(({ label }) => label)
     toast({ type: 'error', body: labels.length ? `Check ${labels.join(', ')}` : 'Check the highlighted fields', uniqueID: 'expense-invalid' })
   })
 
   return {
-    control, setValue, onSubmit, validationIssues, validationAttempt, submitError, saving, assetStatus, isDirty,
-    initial, period, today, categories, categoryRemaining, canMakeDefault, makeDefault, setMakeDefault, eligibleOccurrences, paidFromAssets, creditCards,
+    control, setValue, onSubmit, validationIssues, validationAttempt, submitError, saving, saved, assetStatus, isDirty,
+    initial, period, today, categories, categoryRemaining, canMakeDefault: canMakeDefault || (saved && makeDefault), makeDefault, setMakeDefault, eligibleOccurrences, paidFromAssets, creditCards,
     title: initial ? 'Edit expense' : 'Add expense',
     submitLabel: assetStatus === 'loading' && initial ? 'Loading accounts…' : 'Save expense',
     isSubmitDisabled: Boolean(initial && assetStatus !== 'ready'),

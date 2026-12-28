@@ -1,18 +1,17 @@
 import { useRef, useState } from 'react'
-import { Controller } from 'react-hook-form'
 import { BottomSheet } from '@astryxdesign/core/BottomSheet'
 import { Button } from '@astryxdesign/core/Button'
 import { IconButton } from '@astryxdesign/core/IconButton'
-import { Link } from '@astryxdesign/core/Link'
 import type { DateOnly } from '@kinsen/budget-domain'
-import { CategoryIcon } from '../../shared/components/CategoryIcon'
+import { SaveButton } from '../../shared/components/DialogForm'
 import { Icon } from '../../shared/components/Icon'
 import { MobileDateField } from '../../shared/components/MobileDateField'
-import { AstryxSelectField, AstryxTextField, CurrencyAmountField } from '../../shared/components/AstryxFields'
+import { AstryxSelectField, CurrencyAmountField } from '../../shared/components/AstryxFields'
 import { formatDate } from '../../shared/format/date'
 import { formatIdr } from '../../shared/format/money'
+import { CategoryPicker } from './CategoryPicker'
 import { DefaultAccountToggle } from './DefaultAccountToggle'
-import { NewExpenseCategory } from './NewExpenseCategory'
+import { DescriptionField } from './DescriptionField'
 import { PasteNotification } from './PasteNotification'
 import { useTransactionForm, type TransactionFormProps } from './useTransactionForm'
 
@@ -24,7 +23,7 @@ import { useTransactionForm, type TransactionFormProps } from './useTransactionF
 export function TransactionFormSheet(props: TransactionFormProps) {
   const { open, onClose } = props
   const {
-    control, onSubmit, validationIssues, validationAttempt, submitError, saving, assetStatus, isDirty, period, today,
+    control, onSubmit, validationIssues, validationAttempt, submitError, saving, saved, assetStatus, isDirty, period, today,
     categories, categoryRemaining, canMakeDefault, makeDefault, setMakeDefault, eligibleOccurrences, paidFromAssets, creditCards, title, submitLabel, isSubmitDisabled, linkedOccurrenceChanged, categoryCreated, applyNotification, initial,
   } = useTransactionForm(props)
   const [showMore, setShowMore] = useState(false)
@@ -39,7 +38,7 @@ export function TransactionFormSheet(props: TransactionFormProps) {
       label={title}
       height="hug"
       purpose={isDirty ? 'form' : 'info'}>
-      <form className="expense-sheet" onSubmit={(event) => { event.preventDefault(); void onSubmit(event) }} noValidate>
+      <form className="expense-sheet" aria-busy={saving || saved} onSubmit={(event) => { event.preventDefault(); void onSubmit(event) }} noValidate>
         <header className="expense-sheet-header">
           <h2 className="expense-sheet-title">{title}</h2>
           <IconButton label="Close" variant="ghost" icon={<Icon name="close" size={20} />} onClick={onClose} isDisabled={saving} />
@@ -48,40 +47,9 @@ export function TransactionFormSheet(props: TransactionFormProps) {
         {!initial && period && <PasteNotification today={today as DateOnly} onParsed={applyNotification} triggerClassName="expense-sheet-paste" />}
 
         <CurrencyAmountField control={control} name="amount" label="Amount" prefix={<span aria-hidden="true">Rp</span>} className="field expense-sheet-amount" />
-        <AstryxTextField control={control} name="description" label="Description" autoComplete="off" maxLength={100} className="field" />
+        <DescriptionField control={control} />
 
-        <Controller control={control} name="categoryId" render={({ field, fieldState }) => (
-          <fieldset className="expense-sheet-group">
-            <legend>Category</legend>
-            {categories.length === 0 ? (
-              <Link href="/budget" onClick={onClose} className="expense-sheet-empty">
-                <span>No categories yet</span>
-                <span className="expense-sheet-empty-action">Set up budget <Icon name="arrow" size={14} aria-hidden="true" /></span>
-              </Link>
-            ) : (
-              <div className="expense-sheet-chips" role="radiogroup" aria-label="Category">
-                {categories.map((category) => (
-                  <button
-                    key={category.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={field.value === category.id}
-                    className="expense-sheet-chip"
-                    onClick={() => field.onChange(category.id)}>
-                    <CategoryIcon icon={category.icon} color={category.color} size={14} />
-                    <span className="expense-sheet-chip-text">
-                      {category.name}
-                      {categoryRemaining[category.id] && <small className="expense-sheet-chip-remaining">{categoryRemaining[category.id]}</small>}
-                    </span>
-                  </button>
-                ))}
-                <NewExpenseCategory onCreated={categoryCreated} triggerClassName="expense-sheet-chip expense-sheet-chip-add" />
-              </div>
-            )}
-            {categories.length === 0 && <NewExpenseCategory onCreated={categoryCreated} />}
-            {fieldState.error && <p className="field-error" role="alert">{fieldState.error.message}</p>}
-          </fieldset>
-        )} />
+        <CategoryPicker key={String(open)} control={control} categories={categories} remaining={categoryRemaining} onCreated={categoryCreated} onLeave={onClose} />
 
         <MobileDateField control={control} name="date" label="Date" today={today as DateOnly | ''} min={period?.startDate} max={period?.endDate} />
 
@@ -92,7 +60,7 @@ export function TransactionFormSheet(props: TransactionFormProps) {
             label="Paid from"
             isOptional
             options={[
-              { value: '', label: 'Not linked to a tracked account' },
+              { value: '', label: 'No account' },
               ...creditCards.map((card) => ({ value: card.id, label: `${card.name} · credit card` })),
               ...paidFromAssets.map((asset) => ({ value: asset.id, label: `${asset.name} · ${asset.institution}` })),
             ]}
@@ -141,14 +109,7 @@ export function TransactionFormSheet(props: TransactionFormProps) {
         {submitError && <p className="form-error" role="alert">{submitError}</p>}
 
         <footer className="expense-sheet-actions">
-          <Button
-            label={saving ? 'Saving…' : submitLabel}
-            type="submit"
-            variant="primary"
-            className="button button-primary expense-sheet-save"
-            isDisabled={saving || isSubmitDisabled || cannotSave}
-            isLoading={saving}
-          />
+          <SaveButton label={submitLabel} saving={saving} saved={saved} isDisabled={isSubmitDisabled || cannotSave} className="expense-sheet-save" />
         </footer>
       </form>
     </BottomSheet>

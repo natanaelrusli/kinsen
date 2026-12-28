@@ -1535,3 +1535,45 @@ a:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
 
 .budget-proposal { margin-block-end: var(--spacing-4); }
 .budget-proposal-list { margin: 0; padding: 0; list-style: none; }
+
+/* Expense form: category picker, description suggestions, save feedback. */
+.category-picker legend { margin-block-end: var(--spacing-3); }
+.category-picker-selected { color: var(--color-text-primary); font-weight: var(--font-weight-semibold); }
+.category-picker-empty { grid-column: 1 / -1; margin: 0; padding-block: var(--spacing-2); color: var(--color-text-secondary); font-size: var(--font-size-sm); }
+.category-picker-empty:empty { display: none; }
+.category-chip { position: relative; cursor: pointer; transition: border-color var(--duration-fast) var(--ease-standard), background var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-standard); }
+.category-chip:active { transform: scale(.97); }
+.category-chip:has(input:checked) { border-color: var(--color-text-accent); background: var(--color-accent-muted); color: var(--color-text-accent); font-weight: var(--font-weight-semibold); }
+.category-chip:has(input:focus-visible) { outline: var(--spacing-0-5) solid var(--color-text-accent); outline-offset: var(--spacing-0-5); }
+.category-chip-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.category-chip-check { position: absolute; inset-inline-end: var(--spacing-2); bottom: var(--spacing-1-5); opacity: 0; transform: scale(.4); transition: opacity var(--duration-fast) var(--ease-standard), transform var(--duration-medium) cubic-bezier(.3, 1.6, .5, 1); }
+.category-chip:has(input:checked) .category-chip-check { opacity: 1; transform: none; }
+.category-chip:has(input:checked) > :nth-child(2) { animation: nav-icon-pop var(--duration-medium) var(--ease-standard); }
+@media (hover: hover) { .category-chip:not(:has(input:checked)):hover { border-color: var(--color-text-accent); } }
+
+.description-suggestions-layer { min-width: anchor-size(width); max-width: calc(100vw - var(--spacing-8)); }
+.description-suggestions { margin: 0; color: var(--color-text-primary); padding: var(--spacing-1); list-style: none; animation: nav-fade-up var(--duration-fast) var(--ease-standard); }
+.description-suggestions li { overflow: hidden; padding: var(--spacing-2) var(--spacing-3); border-radius: var(--radius-element); cursor: pointer; text-overflow: ellipsis; white-space: nowrap; }
+.description-suggestions li[aria-selected="true"] { background: var(--color-accent-muted); color: var(--color-text-accent); }
+@media (pointer: coarse) { .description-suggestions li { min-height: var(--spacing-11); align-content: center; } }
+
+.save-button { transition: transform var(--duration-fast) var(--ease-standard), background var(--duration-medium) var(--ease-standard); }
+.save-button:active { transform: scale(.98); }
+.save-button[data-saved] { background: var(--color-success); color: var(--color-on-success); opacity: 1; animation: save-button-pop var(--duration-medium) var(--ease-standard); }
+.save-button[data-saved] svg path { stroke-dasharray: 24; animation: save-check-draw 320ms ease-out 80ms both; }
+.transaction-form > *, .expense-sheet > * { transition: opacity var(--duration-medium) var(--ease-standard); }
+.transaction-form[aria-busy="true"] > :not(.form-actions), .expense-sheet[aria-busy="true"] > :not(.expense-sheet-actions) { opacity: .55; pointer-events: none; }
+.transaction-form .form-error, .expense-sheet .form-error { animation: form-error-shake 320ms ease-out; }
+@keyframes save-button-pop { 0% { transform: scale(.96); } 60% { transform: scale(1.04); } 100% { transform: none; } }
+@keyframes save-check-draw { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+@keyframes form-error-shake { 20%, 60% { transform: translateX(calc(-1 * var(--spacing-1))); } 40%, 80% { transform: translateX(var(--spacing-1)); } }
+
+@media (min-width: 1024px) {
+  .transaction-form { padding-inline: var(--spacing-4); }
+  .transaction-form-columns, .transaction-form-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .transaction-form-paste { align-self: flex-start; margin-inline-start: calc(-1 * var(--spacing-3)); }
+  .transaction-form .category-picker legend { margin-block-end: var(--spacing-1); }
+  /* Size containment lets the left column set the height, so a long category list scrolls on its own. */
+  .transaction-form .category-picker { contain: size; }
+  .transaction-form .expense-sheet-chips { flex: 1; min-height: 0; align-content: start; overflow-y: auto; padding: var(--spacing-1); }
+}

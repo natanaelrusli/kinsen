@@ -35,7 +35,7 @@ it('fills the amount, description and date from a pasted notification', async ()
   render(<TransactionForm open onClose={vi.fn()} />)
   await paste(inPeriod)
   expect(screen.getByRole('textbox', { name: /Amount/ })).toHaveValue('45,000')
-  expect(screen.getByRole('textbox', { name: /Description/ })).toHaveValue(parsed.description)
+  expect(screen.getByRole('combobox', { name: /Description/ })).toHaveValue(parsed.description)
   expect(screen.queryByRole('textbox', { name: /Notification text/ })).not.toBeInTheDocument()
   expect(screen.queryByText(/outside this budget period/)).not.toBeInTheDocument()
 })
@@ -45,7 +45,7 @@ it('explains when nothing can be read and leaves the form empty', async () => {
   await paste('hello there, nothing useful here')
   expect(await screen.findByText(/We couldn't find an amount, date or merchant/)).toBeInTheDocument()
   expect(screen.getByRole('textbox', { name: /Notification text/ })).toBeInTheDocument()
-  expect(screen.getByRole('textbox', { name: /Description/ })).toHaveValue('')
+  expect(screen.getByRole('combobox', { name: /Description/ })).toHaveValue('')
 })
 
 it('is not offered when editing an existing expense', () => {

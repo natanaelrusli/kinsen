@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useRef, type FormEvent, type ReactNode } from '
 import { Button } from '@astryxdesign/core/Button'
 import { Stack } from '@astryxdesign/core/Stack'
 import { FormDialog } from './FormDialog'
+import { Icon } from './Icon'
 
 export type FormErrorIssue = { name: string; label: string; message: string }
 
@@ -10,6 +11,7 @@ type DialogFormProps = {
   title: string
   description?: string
   width?: number | string
+  maxHeight?: number | string
   /** Field errors collected from the last submit attempt; rendered as a focusable summary. */
   errorIssues?: readonly FormErrorIssue[]
   /** Non-field error from saving, shown below the sections. */
@@ -18,6 +20,8 @@ type DialogFormProps = {
   onSubmit: () => void
   className?: string
   saving?: boolean
+  /** Shows a brief confirmation on the submit button before the dialog closes. */
+  saved?: boolean
   cancelLabel?: string
   submitLabel: string
   isSubmitDisabled?: boolean
@@ -33,12 +37,14 @@ export function DialogForm({
   title,
   description,
   width,
+  maxHeight,
   errorIssues,
   submitError,
   onClose,
   onSubmit,
   className,
   saving = false,
+  saved = false,
   cancelLabel = 'Cancel',
   submitLabel,
   isSubmitDisabled = false,
@@ -77,8 +83,8 @@ export function DialogForm({
   }
 
   return (
-    <FormDialog open={open} title={title} description={description} width={width} onClose={onClose}>
-      <form ref={formRef} className={className} onSubmit={handleSubmit} noValidate>
+    <FormDialog open={open} title={title} description={description} width={width} maxHeight={maxHeight} onClose={onClose}>
+      <form ref={formRef} className={className} aria-busy={saving || saved} onSubmit={handleSubmit} noValidate>
         {errorCount > 0 && (
           <section ref={errorSummaryRef} className="form-error" role="alert" aria-labelledby={titleId} tabIndex={-1}>
             <strong id={titleId}>Review these fields</strong>
@@ -97,17 +103,31 @@ export function DialogForm({
 
         <footer className="form-actions">
           <Button label={cancelLabel} type="button" variant="ghost" className="button button-outline" onClick={onClose} isDisabled={saving} />
-          <Button
-            label={saving ? 'Saving…' : submitLabel}
-            type="submit"
-            variant="primary"
-            className="button button-primary"
-            isDisabled={saving || isSubmitDisabled}
-            isLoading={saving}
-          />
+          <SaveButton label={submitLabel} saving={saving} saved={saved} isDisabled={isSubmitDisabled} />
         </footer>
       </form>
     </FormDialog>
+  )
+}
+
+type SaveButtonProps = { label: string; saving: boolean; saved: boolean; isDisabled: boolean; className?: string }
+
+/** Submit button that moves from its label to a spinner to a "Saved" check. */
+export function SaveButton({ label, saving, saved, isDisabled, className = '' }: SaveButtonProps) {
+  return (
+    <>
+      <span className="sr-only" role="status">{saved && 'Saved'}</span>
+      <Button
+        label={saved ? 'Saved' : saving ? 'Saving…' : label}
+        type="submit"
+        variant="primary"
+        className={`button button-primary save-button ${className}`}
+        data-saved={saved || undefined}
+        icon={saved ? <Icon name="check" size={18} /> : undefined}
+        isDisabled={saving || saved || isDisabled}
+        isLoading={saving}
+      />
+    </>
   )
 }
 
