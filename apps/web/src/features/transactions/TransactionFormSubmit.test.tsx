@@ -12,11 +12,15 @@ import { TransactionForm } from './TransactionForm'
 
 const today = '2026-11-19' as DateOnly
 const calls: unknown[] = []
-afterEach(() => cleanup())
+const originalMatchMedia = window.matchMedia
+afterEach(() => { cleanup(); window.matchMedia = originalMatchMedia })
+
+function setPhone(phone: boolean) {
+  window.matchMedia = ((media: string) => ({ matches: phone && media.includes('max-width: 1023.98px'), media, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false })) as typeof window.matchMedia
+}
 
 it.each([false, true])('saves a new expense (phone=%s)', async (phone) => {
-  const original = window.matchMedia
-  window.matchMedia = ((media: string) => ({ matches: phone && media.includes('max-width: 1023.98px'), media, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false })) as typeof window.matchMedia
+  setPhone(phone)
   calls.length = 0
   const snapshot = createSampleSnapshot(today)
   useBudgetStore.setState({ status: 'ready', snapshot, overview: calculateOverview(snapshot, today), runMutation: vi.fn(async (op: (u: BudgetUseCases) => Promise<void>) => op({ saveTransaction: async (t: unknown) => { calls.push(t) } } as unknown as BudgetUseCases)) })
@@ -24,13 +28,13 @@ it.each([false, true])('saves a new expense (phone=%s)', async (phone) => {
   const user = userEvent.setup()
   render(<TransactionForm open onClose={vi.fn()} />)
   await user.type(screen.getByRole('textbox', { name: /Amount/ }), '25000')
-  await user.type(screen.getByRole('textbox', { name: /Description/ }), 'Lunch')
+  await user.type(screen.getByRole('combobox', { name: /Description/ }), 'Lunch')
   await user.click(screen.getByRole('button', { name: 'Save expense' }))
   await waitFor(() => expect(calls).toHaveLength(1))
-  window.matchMedia = original
 })
 
-it('toasts the problem when Save is pressed with invalid fields', async () => {
+it('toasts the problem on a phone when Save is pressed with invalid fields', async () => {
+  setPhone(true)
   toasts.length = 0
   const snapshot = createSampleSnapshot(today)
   useBudgetStore.setState({ status: 'ready', snapshot, overview: calculateOverview(snapshot, today), runMutation: vi.fn() })

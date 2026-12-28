@@ -278,7 +278,7 @@ test('keeps the expense form inside narrow phone viewports', async ({ page }) =>
     }))
     expect(formBounds.scrollWidth).toBeLessThanOrEqual(formBounds.width)
     const amount = form.getByRole('textbox', { name: 'Amount' })
-    const description = form.getByRole('textbox', { name: 'Description' })
+    const description = form.getByRole('combobox', { name: 'Description' })
     await expect(amount).toHaveAttribute('inputmode', 'numeric')
     const amountBounds = await settledBox(amount)
     const descriptionBounds = await settledBox(description)

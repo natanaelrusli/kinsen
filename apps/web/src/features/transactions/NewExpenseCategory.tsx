@@ -14,6 +14,8 @@ type NewExpenseCategoryProps = {
   onCreated: (category: Category) => void
   /** Styles the closed-state button, e.g. to match a chip list. */
   triggerClassName?: string
+  /** Name to start from, e.g. a category search that found nothing. */
+  suggestedName?: string
 }
 
 /**
@@ -21,7 +23,7 @@ type NewExpenseCategoryProps = {
  * (it lives inside one) and creates an everyday flexible category with a zero allocation,
  * so the budget's totals still add up; it can be funded later from Budget settings.
  */
-export function NewExpenseCategory({ onCreated, triggerClassName }: NewExpenseCategoryProps) {
+export function NewExpenseCategory({ onCreated, triggerClassName, suggestedName = '' }: NewExpenseCategoryProps) {
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -57,7 +59,7 @@ export function NewExpenseCategory({ onCreated, triggerClassName }: NewExpenseCa
   }
 
   if (!snapshot?.period) return null
-  if (!open) return <Button label="New category" type="button" variant="ghost" size="sm" className={triggerClassName} icon={<Icon name="plus" size={16} />} onClick={() => setOpen(true)} />
+  if (!open) return <Button label={suggestedName ? `Create “${suggestedName}”` : 'New category'} type="button" variant="ghost" size="sm" className={triggerClassName} icon={<Icon name="plus" size={16} />} onClick={() => { setName(suggestedName.slice(0, 40)); setOpen(true) }} />
 
   return (
     <Stack as="section" aria-label="New category" direction="vertical" gap={2} className="new-expense-category">

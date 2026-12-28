@@ -18,6 +18,8 @@ type FormDialogProps = {
   description?: string
   /** Preferred surface width; Astryx clamps it to the viewport. Defaults to the Dialog default. */
   width?: number | string
+  /** Desktop height limit. Defaults to the Dialog default. */
+  maxHeight?: number | string
   /** Mobile sheet height: 'tall' for forms, 'hug' for short confirmations. */
   mobileHeight?: 'hug' | 'tall'
   onClose: () => void
@@ -38,7 +40,7 @@ export function FormDialog({ mobileHeight = 'tall', ...props }: FormDialogProps)
   return <DesktopFormDialog {...props} />
 }
 
-function DesktopFormDialog({ open, title, description, width, onClose, children }: Omit<FormDialogProps, 'mobileHeight'>) {
+function DesktopFormDialog({ open, title, description, width, maxHeight, onClose, children }: Omit<FormDialogProps, 'mobileHeight'>) {
   const [dialogOpen, setDialogOpen] = useState(open)
   const [isClosing, setIsClosing] = useState(false)
   const dialogRef = useRef<HTMLDialogElement | null>(null)
@@ -92,6 +94,7 @@ function DesktopFormDialog({ open, title, description, width, onClose, children 
       className={`form-dialog${isClosing ? ' form-dialog-closing' : ''}`}
       isOpen={dialogOpen}
       width={width}
+      maxHeight={maxHeight}
       onOpenChange={handleOpenChange}
       onAnimationEnd={handleAnimationEnd}
       purpose="form"
