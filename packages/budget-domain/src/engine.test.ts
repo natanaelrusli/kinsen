@@ -89,4 +89,11 @@ describe('budget calculations and validation', () => {
     const data = snapshot()
     expect(generateOccurrences(data).map(o => o.dueDate)).toEqual(['2024-01-01', '2024-01-08'])
   })
+  it('skips a recurring commitment that ended before the period starts', () => {
+    const data = snapshot()
+    data.transactions = []
+    data.plannedExpenses = [{ id: 'old', name: 'Ended', categoryId: 'plan', amount: 120, dueDate: '2023-11-06', cadence: 'WEEKLY', endDate: '2023-12-31' }]
+    expect(generateOccurrences(data)).toEqual([])
+    expect(calculateOverview(data, '2024-01-02').outstandingCommitments).toBe(0)
+  })
 })
