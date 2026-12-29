@@ -12,6 +12,9 @@ export type Release = {
  * the entry matching the running build as "Current".
  */
 export const releases: Release[] = [
+  { version: 'v1.31.1', date: '2026-12-29', title: 'Blank screen fix', changes: [
+    { kind: 'fixed', text: 'The app no longer goes blank when a commitment or an earlier subscription price ended before the budget period being calculated, including the suggestion for your next cycle.' },
+  ] },
   { version: 'v1.31.0', date: '2026-12-28', title: 'Faster expense form', changes: [
     { kind: 'new', text: 'Descriptions you used before are suggested as you type.' },
     { kind: 'new', text: 'Search your categories when adding an expense, or create a new one straight from the search.' },

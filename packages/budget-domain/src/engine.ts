@@ -74,6 +74,8 @@ export function generateOccurrences(snapshot: BudgetSnapshot): PlannedOccurrence
       if (e.dueDate >= startDate && e.dueDate <= last) due.push({ expense: e, dueDate: e.dueDate })
       continue
     }
+    // A rule that ended before this period began (an old subscription price, a finished instalment) has nothing due.
+    if (last < startDate) continue
     for (const dueDate of recurrenceDates(e.dueDate, e.cadence, startDate, last)) due.push({ expense: e, dueDate })
   }
   // Oldest first, so an unlinked payment is credited to the earliest renewal it fits, and only once.
