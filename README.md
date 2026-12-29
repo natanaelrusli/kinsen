@@ -192,7 +192,7 @@ clerk doctor
 
 `pnpm dev` loads the root file in the API and Vite. The API requires `CLERK_SECRET_KEY` and a Clerk publishable key. Vite exposes only `VITE_*` variables and `CLERK_PUBLISHABLE_KEY`; never add the secret key with a `VITE_` prefix or commit `.env.local`.
 
-To initialize access, open the frontend URL printed by `pnpm dev` and choose **Create your account**. The first authenticated Clerk account claims the existing SQLite budget and the current browser's local IndexedDB data.
+To start, open the frontend URL printed by `pnpm dev` and choose **Create your account**. Every Clerk account gets its own private budget, assets, PLN readings, subscriptions and preferences. The first account used in a browser also adopts any local data that browser already holds.
 
 For access from a different hostname or device, configure that origin in your Clerk application. Production access requires a Clerk production instance, its matching publishable/secret keys, an approved domain, and HTTPS; browser offline/PWA features also require a secure context (localhost is exempt). A browser on another device has its own IndexedDB data, but everything you enter (budget, assets, PLN readings, subscriptions, preferences, bank-email configuration) syncs through the API.
 
@@ -202,7 +202,19 @@ UI icons use `lucide-react`, including the theme-scoped Astryx control glyphs. T
 
 Mobile layouts use larger input text, touch-friendly transaction actions and dialog close controls, wrapping transaction descriptions, and stacked budget save controls. The Settings category menu adapts to enlarged text without truncating its labels. Navigation uses labeled icons, current-page indicators, keyboard focus states, and main-content focus after route changes. Existing light/dark preferences and reduced-motion support apply to these controls.
 
-This app is single-owner; other Clerk accounts receive `403`. To intentionally transfer API ownership, first back up the SQLite database, then run `pnpm --filter @kinsen/api db:transfer-owner -- --to-user-id <clerk-user-id>` using the target account's Clerk user ID. This changes only the `app_owner` binding; it preserves budget tables and revokes API access for the previous account. Browser-local IndexedDB ownership is separate. Multi-user budgets require a separate tenant-isolation design.
+Kinsen supports many accounts. Every row in SQLite carries a Clerk `user_id`, and the API only reads or changes rows of the signed-in user; there are no shared or household budgets. **Anyone who can sign up in your Clerk application gets an account**, so to keep an instance private, restrict sign-ups in the Clerk dashboard, or set `ALLOWED_USER_IDS=user_abc,user_def` (no spaces) in `.env.local` and restart the API. Other accounts then get a 403, and the app tells them they have no server access. The IDs are on each user's page in the Clerk dashboard; update them if you change Clerk instances.
+
+Several people can use one browser. Each account has its own IndexedDB database and `localStorage` entries (the first account in a browser keeps the original names), and signing in as someone else reloads the page, staying on the same page unless it shows one of the previous account's records. Signing out does not erase offline data, so use separate browser profiles on a device you do not trust.
+
+**Upgrading a single-owner database.** Schema version 10 assigns all existing data to the current owner. It cannot be undone by running an older release, so whenever the API, `db:migrate` or `db:transfer-account` opens a database with an older schema, it first copies it to `backups/` next to the database file, and stops if the copy fails. `make deploy` also stops the API while it upgrades. These copies are never deleted automatically. Data that never had an owner is kept but hidden until you assign it.
+
+**Moving data to another Clerk user ID** (for example from a Clerk development instance to production): back up the database, stop the API, then run:
+
+```sh
+DATABASE_PATH=/var/lib/kinsen/kinsen.sqlite pnpm --filter @kinsen/api db:transfer-account -- --from-user-id <user_id> --to-user-id <user_id>
+```
+
+Use `unclaimed` as the source for data that never had an owner. The command refuses a target that already has data (signing in once creates a sample budget) unless you add `--replace`, which deletes the target's data. The source account ends up empty.
 
 **Settings** is in the app navigation, with a dedicated category submenu: **Appearance**, **Layout & motion**, **Calendar**, **Dashboard**, and **Bank email import**. Desktop shows the submenu beside the active panel; narrow screens use a two-column category menu above it. Categories support direct links such as `/settings?section=calendar` and `/settings?section=dashboard`, with browser back/forward navigation. Account & data stays separate from workspace preferences. Choose **Light**, **Dark**, or **System** in Appearance or the top-bar **Appearance** menu. System follows device appearance changes automatically; an explicit choice overrides the device setting. Workspace preferences apply immediately, are saved on this device, and sync to your other devices (only the browser notification switch stays per device, because permission is granted per browser):
 
@@ -255,17 +267,17 @@ Budget entry-deletion routes return `204 No Content`. `DELETE /api/account/data`
 
 - `GET /api/health` — API and database readiness.
 - `GET /api/budget` — returns `{ snapshot, dataGeneration }`.
-- `GET /api/gold-prices?source=logammulia` — authenticated owner-only normalized gold catalog (`source`, `quotes`, `fetchedAt`), with no budget generation header or budget mutation. Sources are allowlisted; unsupported queries return `400`, unusable upstream responses `502 GOLD_PRICE_UNAVAILABLE`, and the eight-second timeout `504 GOLD_PRICE_TIMEOUT`. Responses are `no-store`; no upstream credentials or provider fallback are used.
-- `DELETE /api/account/data` — clears the authenticated owner's budget and increments its data generation.
-- `POST /api/account/deactivate` — bans the authenticated owner in Clerk; Kinsen data is retained.
-- `POST /api/budget/import` — imports a browser snapshot only when the API has no budget; repeating the same import is idempotent. A different existing API snapshot returns `409`.
+- `GET /api/gold-prices?source=logammulia` — authenticated normalized gold catalog (`source`, `quotes`, `fetchedAt`), with no budget generation header or budget mutation. Sources are allowlisted; unsupported queries return `400`, unusable upstream responses `502 GOLD_PRICE_UNAVAILABLE`, and the eight-second timeout `504 GOLD_PRICE_TIMEOUT`. Responses are `no-store`; no upstream credentials or provider fallback are used.
+- `DELETE /api/account/data` — clears the signed-in user's budget and increments its data generation.
+- `POST /api/account/deactivate` — bans the signed-in user in Clerk; Kinsen data is retained.
+- `POST /api/budget/import` — imports a browser snapshot only when the account has no budget; repeating the same import is idempotent. A different existing API snapshot returns `409`.
 - `PUT /api/budget` — saves `{ period, categories }`.
 - `PUT /api/planned-expenses/:id` and `DELETE /api/planned-expenses/:id` — save or remove a planned expense. The URL ID must match the body ID on `PUT`.
 - `PUT /api/transactions/:id` and `DELETE /api/transactions/:id` — save or remove a transaction. The URL ID must match the body ID on `PUT`.
 
 Budget mutation requests include the generation returned by `GET /api/budget`. A reset increments it, so older clients cannot write stale data back.
 
-Only `GET /api/health` is public. All other routes require a valid Clerk session; only the first account can access the budget.
+Only `GET /api/health` is public. All other routes require a valid Clerk session; each session reaches only its own data.
 
 Requests are validated with Zod and the shared domain invariants. Amounts are integer IDR; dates use `YYYY-MM-DD` date-only values.
 

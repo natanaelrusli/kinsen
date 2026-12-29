@@ -4,7 +4,6 @@ import { createSampleSnapshot, serverBudgetProblem, validateSnapshot } from '@ki
 import type { BudgetSnapshot } from '@kinsen/budget-domain'
 import type { DatabaseSync } from 'node:sqlite'
 import { openDatabase } from '../db/database.js'
-import { SqliteBudgetRepository } from '../repositories/sqlite-budget-repository.js'
 import { createApiApp, type ApiAuthProvider } from '../http/app.js'
 import { snapshotSchema } from '../http/schemas.js'
 
@@ -31,7 +30,7 @@ function rich(): BudgetSnapshot & Record<string, any> {
 async function serverAccepts(budget: unknown): Promise<boolean> {
   const fresh = openDatabase(':memory:')
   try {
-    const app = createApiApp(new SqliteBudgetRepository(fresh), auth)
+    const app = createApiApp(fresh, auth)
     const response = await request(app).post('/api/budget/import').set('x-kinsen-data-generation', '0').send(budget as object)
     return response.status === 201
   } finally { fresh.close() }

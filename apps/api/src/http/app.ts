@@ -1,4 +1,5 @@
 import { banClerkUser, clerkLiteMiddleware, clerkLiteUserId } from './clerk-lite.js'
+import type { DatabaseSync } from 'node:sqlite'
 import express, { type ErrorRequestHandler, type Express, type Request, type RequestHandler, type Response } from 'express'
 import { ZodError, z } from 'zod'
 import { goldPriceSources } from '@kinsen/budget-domain'
@@ -36,11 +37,12 @@ function clerkAuthProvider(): ApiAuthProvider {
   }
 }
 export function createApiApp(
-  repository: SqliteBudgetRepository,
+  database: DatabaseSync,
   auth: ApiAuthProvider = clerkAuthProvider(),
   accountActions: ApiAccountActions = clerkAccountActions,
   goldPrices: GoldPriceReader = defaultGoldPriceReader,
   logos: LogoReader = defaultLogoReader,
+  allowedUserIds: ReadonlySet<string> | null = null,
 ): Express {
   const app = express()
   app.use(auth.middleware)
@@ -48,7 +50,7 @@ export function createApiApp(
   app.use(express.json({ limit: '4mb' }))
 
   app.get('/api/health', (_request, response) => {
-    repository.ping()
+    database.prepare('SELECT 1').get()
     response.json({ status: 'ok', database: 'ok' })
   })
 
@@ -58,10 +60,11 @@ export function createApiApp(
       response.status(401).json({ error: { code: 'UNAUTHENTICATED', message: 'Sign in to access your budget.' } })
       return
     }
-    if (!repository.claimOrVerifyOwner(userId)) {
-      response.status(403).json({ error: { code: 'ACCOUNT_NOT_OWNER', message: 'This budget is linked to a different Clerk account.' } })
+    if (allowedUserIds && !allowedUserIds.has(userId)) {
+      response.status(403).json({ error: { code: 'ACCOUNT_NOT_ALLOWED', message: 'This account does not have access to this server.' } })
       return
     }
+    response.locals.repository = new SqliteBudgetRepository(database, userId)
     next()
   })
   app.get('/api/gold-prices', async (request, response) => {
@@ -76,7 +79,7 @@ export function createApiApp(
     response.set('Cache-Control', 'private, max-age=86400').json(logo)
   })
   app.get('/api/assets', (_request, response) => {
-    response.set('Cache-Control', 'no-store').json(repository.getAssetSnapshot())
+    response.set('Cache-Control', 'no-store').json(accountOf(response).getAssetSnapshot())
   })
   app.put('/api/assets', (request, response) => {
     const body = parseBody(z.object({
@@ -89,39 +92,39 @@ export function createApiApp(
         liabilityEntries: z.array(z.record(z.string(), z.unknown())),
       }),
     }), request.body)
-    const revision = repository.saveAssetSnapshot(body.data, body.baseRevision)
+    const revision = accountOf(response).saveAssetSnapshot(body.data, body.baseRevision)
     if (revision === null) throw new HttpError(409, 'ASSETS_REVISION_MISMATCH', 'Assets changed on another device. Sync and try again.')
     response.json({ revision })
   })
   app.get('/api/electricity', (_request, response) => {
-    response.set('Cache-Control', 'no-store').json(repository.getElectricitySnapshot())
+    response.set('Cache-Control', 'no-store').json(accountOf(response).getElectricitySnapshot())
   })
   app.put('/api/electricity', (request, response) => {
     const body = parseBody(z.object({
       baseRevision: z.number().int().min(0),
       data: z.array(z.record(z.string(), z.unknown())).max(20_000),
     }), request.body)
-    const revision = repository.saveElectricitySnapshot(body.data, body.baseRevision)
+    const revision = accountOf(response).saveElectricitySnapshot(body.data, body.baseRevision)
     if (revision === null) throw new HttpError(409, 'ELECTRICITY_REVISION_MISMATCH', 'PLN readings changed on another device. Sync and try again.')
     response.json({ revision })
   })
   app.get('/api/sync/:key', (request, response) => {
     const key = z.enum(syncDocumentKeys).parse(request.params.key)
-    response.set('Cache-Control', 'no-store').json(repository.getSyncDocument(key))
+    response.set('Cache-Control', 'no-store').json(accountOf(response).getSyncDocument(key))
   })
   app.put('/api/sync/:key', (request, response) => {
     const key = z.enum(syncDocumentKeys).parse(request.params.key)
     const body = parseBody(z.object({ baseRevision: z.number().int().min(0), data: syncDocumentData[key] }), request.body)
-    const revision = repository.saveSyncDocument(key, body.data, body.baseRevision)
+    const revision = accountOf(response).saveSyncDocument(key, body.data, body.baseRevision)
     if (revision === null) throw new HttpError(409, 'SYNC_REVISION_MISMATCH', 'This changed on another device. Sync and try again.')
     response.json({ revision })
   })
   app.get('/api/budget', (_request, response) => {
-    response.json({ snapshot: repository.getSnapshot(), dataGeneration: repository.getDataGeneration() })
+    response.json({ snapshot: accountOf(response).getSnapshot(), dataGeneration: accountOf(response).getDataGeneration() })
   })
   app.delete('/api/account/data', (_request, response) => {
-    requireDataGeneration(_request, repository)
-    response.json({ dataGeneration: repository.resetAccountData() })
+    requireDataGeneration(_request, response)
+    response.json({ dataGeneration: accountOf(response).resetAccountData() })
   })
 
   app.post('/api/account/deactivate', async (request, response) => {
@@ -136,51 +139,51 @@ export function createApiApp(
 
 
   app.post('/api/budget/import', (request, response) => {
-    requireDataGeneration(request, repository)
+    requireDataGeneration(request, response)
     const snapshot = parseBody(snapshotSchema, request.body)
-    const imported = repository.importIfEmpty(snapshot)
-    response.status(imported ? 201 : 200).json({ snapshot: repository.getSnapshot(), imported })
+    const imported = accountOf(response).importIfEmpty(snapshot)
+    response.status(imported ? 201 : 200).json({ snapshot: accountOf(response).getSnapshot(), imported })
   })
 
   // Used only after the user chooses this device's copy over a conflicting server budget.
   app.put('/api/budget/snapshot', (request, response) => {
-    requireDataGeneration(request, repository)
+    requireDataGeneration(request, response)
     const snapshot = parseBody(snapshotSchema, request.body)
-    response.json({ snapshot: repository.replaceSnapshot(snapshot) })
+    response.json({ snapshot: accountOf(response).replaceSnapshot(snapshot) })
   })
 
   app.put('/api/budget', (request, response) => {
-    requireDataGeneration(request, repository)
+    requireDataGeneration(request, response)
     const body = parseBody(saveBudgetSchema, request.body)
-    repository.saveBudget(body.period, body.categories)
-    response.json({ snapshot: repository.getSnapshot() })
+    accountOf(response).saveBudget(body.period, body.categories)
+    response.json({ snapshot: accountOf(response).getSnapshot() })
   })
 
   app.put('/api/planned-expenses/:id', (request, response) => {
-    requireDataGeneration(request, repository)
+    requireDataGeneration(request, response)
     const expense = parseBody(plannedExpenseSchema, request.body)
     if (expense.id !== request.params.id) throw new HttpError(400, 'ID_MISMATCH', 'The URL id must match the planned expense id.')
-    repository.savePlannedExpense(expense)
-    response.json({ snapshot: repository.getSnapshot() })
+    accountOf(response).savePlannedExpense(expense)
+    response.json({ snapshot: accountOf(response).getSnapshot() })
   })
 
   app.delete('/api/planned-expenses/:id', (request, response) => {
-    requireDataGeneration(request, repository)
-    repository.deletePlannedExpense(request.params.id ?? '')
+    requireDataGeneration(request, response)
+    accountOf(response).deletePlannedExpense(request.params.id ?? '')
     response.status(204).end()
   })
 
   app.put('/api/transactions/:id', (request, response) => {
-    requireDataGeneration(request, repository)
+    requireDataGeneration(request, response)
     const transaction = parseBody(transactionSchema, request.body)
     if (transaction.id !== request.params.id) throw new HttpError(400, 'ID_MISMATCH', 'The URL id must match the transaction id.')
-    repository.saveTransaction(transaction)
-    response.json({ snapshot: repository.getSnapshot() })
+    accountOf(response).saveTransaction(transaction)
+    response.json({ snapshot: accountOf(response).getSnapshot() })
   })
 
   app.delete('/api/transactions/:id', (request, response) => {
-    requireDataGeneration(request, repository)
-    repository.deleteTransaction(request.params.id ?? '')
+    requireDataGeneration(request, response)
+    accountOf(response).deleteTransaction(request.params.id ?? '')
     response.status(204).end()
   })
 
@@ -221,13 +224,17 @@ export function createApiApp(
 function parseBody<T>(schema: z.ZodType<T>, body: unknown): T {
   return schema.parse(body)
 }
-function requireDataGeneration(request: Request, repository: SqliteBudgetRepository): void {
+/** The signed-in account's data, set by the auth guard on every /api route except health. */
+function accountOf(response: Response): SqliteBudgetRepository {
+  return response.locals.repository as SqliteBudgetRepository
+}
+function requireDataGeneration(request: Request, response: Response): void {
   const rawGeneration = request.get('x-kinsen-data-generation')
   const generation = Number(rawGeneration)
   if (!rawGeneration || !/^(0|[1-9]\d*)$/.test(rawGeneration) || !Number.isSafeInteger(generation)) {
     throw new HttpError(428, 'DATA_GENERATION_REQUIRED', 'A current account data generation is required for this change.')
   }
-  if (generation !== repository.getDataGeneration()) {
+  if (generation !== accountOf(response).getDataGeneration()) {
     throw new HttpError(409, 'DATA_GENERATION_MISMATCH', 'Account data changed in another session. Reload before saving.')
   }
 }

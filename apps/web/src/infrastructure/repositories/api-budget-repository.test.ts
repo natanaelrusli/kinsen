@@ -223,17 +223,6 @@ describe('ApiBudgetRepository background synchronization', () => {
     expect(api.importSnapshot).not.toHaveBeenCalled()
   })
 
-  it('keeps cached data visible when the API reports a different account owner', async () => {
-    const cached = createSampleSnapshot(today)
-    const local = new MemoryBudgetRepository(cached)
-    const api = { getSnapshot: vi.fn().mockRejectedValue(new BudgetApiError(403, 'ACCOUNT_NOT_OWNER', 'Not the owner.')) }
-    const repository = repositoryFor(local, api)
-
-    await repository.seedIfEmpty(cached)
-    await vi.waitFor(() => expect(repository.getSyncStatus()).toBe('ACCOUNT_MISMATCH'))
-    expect(local.snapshot).toBe(cached)
-  })
-
   it('adopts a newer remote generation by clearing local data and re-syncing', async () => {
     const cached = createSampleSnapshot(today)
     const local = new MemoryBudgetRepository(cached)
@@ -646,5 +635,17 @@ describe('ApiBudgetRepository background synchronization', () => {
       expect(local.snapshot).toEqual(bumped)
       expect(local.clearOptions).toEqual([undefined])
     })
+  })
+})
+
+describe('an account the server does not accept', () => {
+  it('says so instead of waiting to sync, and keeps the local budget and its changes', async () => {
+    const local = new MemoryBudgetRepository(createSampleSnapshot(today))
+    const api = { getSnapshot: vi.fn().mockRejectedValue(new BudgetApiError(403, 'ACCOUNT_NOT_ALLOWED', 'No access.')) }
+    const repository = new ApiBudgetRepository(local as unknown as DexieBudgetRepository, api as unknown as BudgetApiClient)
+    await repository.saveTransaction(local.snapshot.transactions[0]!)
+    await vi.waitFor(() => expect(repository.getSyncStatus()).toBe('NOT_ALLOWED'))
+    expect(local.pending).toHaveLength(1)
+    expect(local.snapshot.period).not.toBeNull()
   })
 })

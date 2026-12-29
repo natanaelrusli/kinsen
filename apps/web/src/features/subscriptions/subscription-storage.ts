@@ -1,6 +1,7 @@
 import type { Subscription } from '@kinsen/budget-domain'
+import { scopedStorageName } from '../../shared/storage-scope'
 
-export const subscriptionStorageKey = 'kinsen-subscriptions-v1'
+export const subscriptionStorageKey = scopedStorageName('kinsen-subscriptions-v1')
 
 export function readSubscriptions(): Subscription[] {
   try { return JSON.parse(localStorage.getItem(subscriptionStorageKey) ?? '[]') as Subscription[] } catch { return [] }

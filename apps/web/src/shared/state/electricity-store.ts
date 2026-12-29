@@ -4,11 +4,12 @@ import { ElectricityUseCases } from '../../application/use-cases/electricity-use
 import { BudgetApiClient, BudgetApiError } from '../../infrastructure/api/budget-api-client'
 import { budgetRepository, electricityRepository } from '../../infrastructure/repositories/dexie-budget-repository'
 import { localToday } from '../format/date'
+import { scopedStorageName } from '../storage-scope'
 
 const useCases = new ElectricityUseCases(electricityRepository)
 const client = new BudgetApiClient()
-const REV_KEY = 'kinsen-electricity-revision'
-const DIRTY_KEY = 'kinsen-electricity-dirty'
+const REV_KEY = scopedStorageName('kinsen-electricity-revision')
+const DIRTY_KEY = scopedStorageName('kinsen-electricity-dirty')
 const store = {
   get: (key: string) => { try { return localStorage.getItem(key) } catch { return null } },
   set: (key: string, value: string) => { try { localStorage.setItem(key, value) } catch { /* storage unavailable */ } },

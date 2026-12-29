@@ -5,7 +5,7 @@ import type { PendingBudgetOperation } from './pending-budget-operation'
 import { BudgetApiClient, BudgetApiError } from '../api/budget-api-client'
 
 // Every conflict ends in NEEDS_DECISION: the user picks one whole copy, so no state is a plain pause.
-export type SyncStatus = 'LOCAL' | 'SYNCING' | 'SYNCED' | 'PENDING' | 'NEEDS_DECISION' | 'ERROR' | 'ACCOUNT_MISMATCH'
+export type SyncStatus = 'LOCAL' | 'SYNCING' | 'SYNCED' | 'PENDING' | 'NEEDS_DECISION' | 'ERROR' | 'NOT_ALLOWED'
 export type SyncConflict = { localIsSample: boolean; explanation: string; unsentChanges: number }
 export type SyncConflictChoice = 'SERVER' | 'DEVICE' | 'SEND'
 type SyncListener = (status: SyncStatus) => void
@@ -18,6 +18,9 @@ const unsentRemoteOnlyExplanation = 'This device has unsent changes but no budge
 const olderServerGenerationExplanation = 'The server has an older account data generation than this device.'
 const unsentChangesExplanation = (count: number) => `This device has ${count} unsynced ${count === 1 ? 'change' : 'changes'} that the server has not received.`
 const leftoverLocalDataExplanation = 'This device has leftover budget data that the server budget cannot be loaded over.'
+
+/** The server only accepts the accounts in its ALLOWED_USER_IDS setting, and this one is not listed. */
+const isNotAllowed = (error: unknown) => error instanceof BudgetApiError && error.code === 'ACCOUNT_NOT_ALLOWED'
 
 export class ApiBudgetRepository implements BudgetRepository {
   private status: SyncStatus = 'LOCAL'
@@ -106,7 +109,7 @@ export class ApiBudgetRepository implements BudgetRepository {
   }
 
   private afterLocalMutation(): void {
-    if (this.status !== 'ACCOUNT_MISMATCH' && this.status !== 'NEEDS_DECISION') this.setStatus('PENDING')
+    if (this.status !== 'NEEDS_DECISION') this.setStatus('PENDING')
     void this.requestSynchronization(false).catch(() => this.setStatus('ERROR'))
   }
 
@@ -148,7 +151,7 @@ export class ApiBudgetRepository implements BudgetRepository {
       this.remoteCheckRequested = false
       this.requestedSeed = undefined
       if (checkRemote) {
-        if (this.status !== 'PENDING' && this.status !== 'ACCOUNT_MISMATCH' && this.status !== 'NEEDS_DECISION') this.setStatus('SYNCING')
+        if (this.status !== 'PENDING' && this.status !== 'NEEDS_DECISION') this.setStatus('SYNCING')
         await this.synchronizeRemote(seed)
       } else await this.flushPending()
     }
@@ -161,16 +164,12 @@ export class ApiBudgetRepository implements BudgetRepository {
     try {
       remoteBudget = await this.api.getSnapshot()
     } catch (error) {
-      if (error instanceof BudgetApiError && error.code === 'ACCOUNT_NOT_OWNER') {
-        this.remoteInitialized = false
-        this.setStatus('ACCOUNT_MISMATCH')
-        return
-      }
       if (seed) await this.local.seedIfEmpty(seed)
       const pending = await this.local.getPendingOperations()
       const parked = await this.local.getParkedOperations()
       this.remoteInitialized = false
-      if (parked.length || this.conflictExplanation !== null) this.setStatus('NEEDS_DECISION')
+      if (isNotAllowed(error)) this.setStatus('NOT_ALLOWED')
+      else if (parked.length || this.conflictExplanation !== null) this.setStatus('NEEDS_DECISION')
       else this.setStatus(pending.length ? 'PENDING' : 'LOCAL')
       return
     }
@@ -435,10 +434,7 @@ export class ApiBudgetRepository implements BudgetRepository {
             return
           }
 
-          this.remoteInitialized = error instanceof BudgetApiError && error.code === 'ACCOUNT_NOT_OWNER' ? false : this.remoteInitialized
-          this.setStatus(error instanceof BudgetApiError && error.code === 'ACCOUNT_NOT_OWNER'
-            ? 'ACCOUNT_MISMATCH'
-            : error instanceof BudgetApiError && error.status < 500 ? 'ERROR' : 'PENDING')
+          this.setStatus(isNotAllowed(error) ? 'NOT_ALLOWED' : error instanceof BudgetApiError && error.status < 500 ? 'ERROR' : 'PENDING')
           return
         }
       }

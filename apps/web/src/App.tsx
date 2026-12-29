@@ -8,6 +8,8 @@ import { RouteSkeleton } from './shared/components/RouteSkeleton'
 import { UpdatePrompt } from './shared/components/UpdatePrompt'
 import { disconnectMcpBridge } from './infrastructure/mcp/browser-bridge'
 import { startDocumentSync } from './shared/sync/document-sync'
+import { openStorageForAccount, storageAccountId } from './shared/storage-scope'
+import { restartApp } from './shared/restart-app'
 // Imported up front (not with their lazy pages) so every synced document is registered before syncing starts.
 import './features/subscriptions/subscription-store'
 import './features/settings/bank-email-config'
@@ -33,11 +35,10 @@ const InstallmentSimulationPage = lazy(() => import('./features/tools/ToolPages'
 const SavingsGoalPage = lazy(() => import('./features/tools/ToolPages').then(({ SavingsGoalPage }) => ({ default: SavingsGoalPage })))
 const ElectricityPage = lazy(() => import('./features/electricity/ElectricityPage').then(({ ElectricityPage }) => ({ default: ElectricityPage })))
 
-const budgetOwnerKey = 'kinsen-budget-clerk-owner'
-
-type BudgetAccess = 'checking' | 'allowed' | 'different-account' | 'storage-unavailable'
+type BudgetAccess = 'checking' | 'allowed' | 'storage-unavailable'
 
 function SignInScreen() {
+  const returnTo = window.location.pathname + window.location.search
   return (
     <main className="auth-screen">
       <section className="auth-card" aria-labelledby="auth-title">
@@ -49,14 +50,14 @@ function SignInScreen() {
         <h1 id="auth-title">Your money, in focus.</h1>
         <p className="auth-description">Sign in to access your personal budget. Your browser keeps a local copy for offline use.</p>
         <div className="auth-actions">
-          <SignUpButton mode="modal" forceRedirectUrl="/">
+          <SignUpButton mode="modal" forceRedirectUrl={returnTo}>
             <Button label="Create your account" className="button button-primary" variant="primary" type="button" />
           </SignUpButton>
-          <SignInButton mode="modal" forceRedirectUrl="/">
+          <SignInButton mode="modal" forceRedirectUrl={returnTo}>
             <Button label="Sign in" className="button button-outline" variant="secondary" type="button" />
           </SignInButton>
         </div>
-        <p className="auth-note">Your budget is linked to one Clerk account on this API.</p>
+        <p className="auth-note">Every account has its own private budget.</p>
       </section>
     </main>
   )
@@ -106,26 +107,22 @@ function AccountGate() {
       return
     }
 
-    try {
-      const ownerId = window.localStorage.getItem(budgetOwnerKey)
-      if (ownerId && ownerId !== userId) {
-        setAccess('different-account')
-        return
-      }
-      if (!ownerId) window.localStorage.setItem(budgetOwnerKey, userId)
-      setAccess('allowed')
-    } catch {
-      setAccess('storage-unavailable')
+    const storage = openStorageForAccount(userId)
+    if (storage === 'reload') {
+      setAccess('checking')
+      restartApp()
+      return
     }
+    setAccess(storage === 'ready' ? 'allowed' : 'storage-unavailable')
   }, [isLoaded, userId])
 
   if (!isLoaded || access === 'checking') return <AppSplash />
-  if (access === 'different-account') {
-    return <AccountNotice title="This browser belongs to another account." message="Sign out and use the Clerk account linked to this browser's local budget. Your saved data has not been changed." />
-  }
   if (access === 'storage-unavailable') {
     return <AccountNotice title="Browser storage is unavailable." message="Enable local browser storage to securely open this offline budget." />
   }
+
+  // Clerk can switch accounts between renders, before the effect above has run.
+  if (userId !== storageAccountId()) return <AppSplash />
 
   return <BudgetApplication />
 }

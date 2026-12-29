@@ -10,6 +10,7 @@ import { goldHoldingChanged, matchesCurrentGoldHolding } from './asset-repositor
 import { localToday } from '../../shared/format/date'
 import type { ElectricityRepository } from './electricity-repository'
 import { randomUUID } from '../../shared/format/id'
+import { scopedStorageName } from '../../shared/storage-scope'
 
 class BudgetDatabase extends Dexie {
   periods!: Table<BudgetPeriod, string>
@@ -27,7 +28,7 @@ class BudgetDatabase extends Dexie {
 
 
   constructor() {
-    super('kinsen-budget')
+    super(scopedStorageName('kinsen-budget'))
     this.version(1).stores({
       periods: 'id',
       categories: 'id',

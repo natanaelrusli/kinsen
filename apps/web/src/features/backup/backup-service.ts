@@ -8,8 +8,9 @@ import { hasUnsyncedElectricityChanges, isElectricitySyncInFlight, useElectricit
 import { defaultPreferences, preferencesSync, useSettingsStore } from '../../shared/state/settings-store'
 import { readSubscriptions } from '../subscriptions/subscription-storage'
 import { subscriptionSync, useSubscriptionStore } from '../subscriptions/subscription-store'
+import { scopedStorageName } from '../../shared/storage-scope'
 
-export const lastBackupStorageKey = 'kinsen-last-backup'
+export const lastBackupStorageKey = scopedStorageName('kinsen-last-backup')
 
 const pad = (value: number) => String(value).padStart(2, '0')
 const localDate = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
@@ -63,7 +64,6 @@ export function canRestore(): { ok: boolean; reason?: string } {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return { ok: false, reason: 'You are offline. Connect to the internet to restore a backup.' }
   const { syncStatus, saving } = useBudgetStore.getState()
   switch (syncStatus) {
-    case 'ACCOUNT_MISMATCH': return { ok: false, reason: 'This budget is linked to a different account, so it cannot be restored here.' }
     case 'NEEDS_DECISION': return { ok: false, reason: 'Your device and the server have different budgets. Resolve that first, then try again.' }
     case 'ERROR': return { ok: false, reason: 'The last sync failed. Check your connection, reopen Kinsen, then try again.' }
     case 'LOCAL': return { ok: false, reason: 'Kinsen can’t reach the server right now, so a restore could not be saved there. Check your connection and try again.' }

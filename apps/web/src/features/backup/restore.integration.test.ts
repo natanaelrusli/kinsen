@@ -15,12 +15,11 @@ import { applyBackup } from './backup-service'
 // workspace package, so they are loaded by path; the suite skips if that (or node:sqlite) is unavailable.
 const apiRoot = new URL('../../../../api/src/', import.meta.url).pathname
 async function loadApi() {
-  const [{ createApiApp }, { openDatabase }, { SqliteBudgetRepository }] = await Promise.all([
+  const [{ createApiApp }, { openDatabase }] = await Promise.all([
     import(/* @vite-ignore */ `${apiRoot}/http/app.ts`),
     import(/* @vite-ignore */ `${apiRoot}/db/database.ts`),
-    import(/* @vite-ignore */ `${apiRoot}/repositories/sqlite-budget-repository.ts`),
   ])
-  return { createApiApp, openDatabase, SqliteBudgetRepository } as { createApiApp: (...args: unknown[]) => unknown; openDatabase: (location: string) => { close(): void }; SqliteBudgetRepository: new (database: unknown) => unknown }
+  return { createApiApp, openDatabase } as { createApiApp: (...args: unknown[]) => unknown; openDatabase: (location: string) => { close(): void } }
 }
 const api = await loadApi().catch((error) => { console.error(error); return null })
 const realFetch = globalThis.fetch
@@ -101,7 +100,7 @@ describe.skipIf(!api)('restore against the real API app', () => {
   beforeEach(async () => {
     database = api!.openDatabase(':memory:')
     const auth = { middleware: (_q: unknown, _r: unknown, next: () => void) => next(), getUserId: () => 'user_integration' }
-    const app = api!.createApiApp(new api!.SqliteBudgetRepository(database), auth) as Parameters<typeof import('node:http').createServer>[1]
+    const app = api!.createApiApp(database, auth) as Parameters<typeof import('node:http').createServer>[1]
     const { createServer } = await import('node:http')
     server = createServer(app)
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))

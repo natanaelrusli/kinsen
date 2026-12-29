@@ -1,7 +1,8 @@
 import { z } from 'zod'
 import { createDocumentSync } from '../../shared/sync/document-sync'
+import { scopedStorageName } from '../../shared/storage-scope'
 
-const storageKey = 'kinsen-bca-email-config'
+const storageKey = scopedStorageName('kinsen-bca-email-config')
 
 export const bankEmailConfigurationSchema = z.object({
   gmailAddress: z.string().trim().email('Enter a valid Gmail mailbox address.'),

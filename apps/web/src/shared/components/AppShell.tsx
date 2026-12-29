@@ -77,23 +77,23 @@ function AppearanceGlyph() {
 }
 
 function syncSummary(status: SyncStatus, online: boolean): string {
-  if (status === 'ACCOUNT_MISMATCH') return 'Account mismatch'
   if (!online) return 'Offline'
   if (status === 'SYNCING') return 'Syncing'
   if (status === 'PENDING') return 'Sync pending'
   if (status === 'NEEDS_DECISION') return 'Needs decision'
   if (status === 'ERROR') return 'Sync failed'
+  if (status === 'NOT_ALLOWED') return 'No server access'
   return status === 'SYNCED' ? 'Synced' : 'Saved locally'
 }
 
 function syncLabel(status: SyncStatus, online: boolean): string {
-  if (status === 'ACCOUNT_MISMATCH') return 'Budget linked to another account'
   if (!online) return status === 'PENDING' ? 'Offline · changes queued on this device' : 'Offline · saved on this device'
   if (status === 'SYNCING') return 'Checking for updates'
   if (status === 'SYNCED') return 'Saved and synced'
   if (status === 'PENDING') return 'Saved here · waiting to sync'
   if (status === 'NEEDS_DECISION') return 'Sync needs your decision · nothing changed yet'
   if (status === 'ERROR') return 'Sync failed · local copy saved'
+  if (status === 'NOT_ALLOWED') return 'This account cannot use this server · saved on this device only'
   return 'Saved on this device'
 }
 
@@ -468,7 +468,7 @@ export function AppShellChrome({
   const colorMode = useSettingsStore((state) => state.colorMode)
   const setColorMode = useSettingsStore((state) => state.setColorMode)
   const currentPage = destinations.find((destination) => routeMatches(pathname, destination.to, destination.to === '/'))?.label
-  const hasSyncProblem = syncStatus === 'NEEDS_DECISION' || syncStatus === 'ERROR' || syncStatus === 'ACCOUNT_MISMATCH'
+  const hasSyncProblem = syncStatus === 'NEEDS_DECISION' || syncStatus === 'ERROR' || syncStatus === 'NOT_ALLOWED'
   const displayedSyncLabel = syncLabel(syncStatus, online)
   const displayedSyncSummary = syncSummary(syncStatus, online)
   const displayedSyncVariant = hasSyncProblem ? 'error' : !online || syncStatus === 'PENDING' || syncStatus === 'SYNCING' ? 'warning' : 'success'

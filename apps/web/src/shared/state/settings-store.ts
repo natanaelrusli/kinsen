@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { createDocumentSync } from '../sync/document-sync'
+import { scopedStorageName } from '../storage-scope'
 
 export const colorModeOptions = [
   { value: 'light', label: 'Light' },
@@ -209,7 +210,7 @@ export const defaultPreferences: AppPreferences = {
   eveningNudge: false,
 }
 
-const preferencesStorageKey = 'kinsen-preferences'
+const preferencesStorageKey = scopedStorageName('kinsen-preferences')
 
 function isThemeColor(value: unknown): value is ThemeColor {
   return typeof value === 'string' && themeColorOptions.some((option) => option.value === value)

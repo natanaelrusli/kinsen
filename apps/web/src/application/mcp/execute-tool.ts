@@ -27,8 +27,6 @@ export async function executeMcpTool(name: string, args: unknown, signal?: Abort
   const assets = useAssetStore.getState()
   const electricity = useElectricityStore.getState()
   const today = localToday()
-  // A different API owner must not gain access via a locally signed-in browser.
-  if (budgetRepository.getSyncStatus() === 'ACCOUNT_MISMATCH') throw new Error('This API budget belongs to another account. Agent access is unavailable.')
 
   switch (call.name) {
     case 'kinsen_get_data': {
