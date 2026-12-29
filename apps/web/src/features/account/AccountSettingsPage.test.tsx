@@ -9,24 +9,24 @@ vi.mock('@clerk/react', () => ({
 }))
 
 describe('AccountSettingsPage', () => {
-  beforeEach(() => useBudgetStore.setState({ syncStatus: 'ACCOUNT_MISMATCH' }))
+  beforeEach(() => useBudgetStore.setState({ syncStatus: 'PENDING' }))
   afterEach(() => {
     cleanup()
     useBudgetStore.setState({ syncStatus: 'LOCAL' })
   })
 
-  it('blocks reset when the API budget belongs to another Clerk account', () => {
+  it('blocks reset until the budget has synced', () => {
     render(<MemoryRouter><AccountSettingsPage /></MemoryRouter>)
 
     const resetButton = screen.getByRole('button', { name: 'Reset all data' })
-    expect(screen.getByRole('alert')).toHaveTextContent('linked to a different Clerk account')
+    expect(screen.getByText(/Sync your budget before resetting/)).toBeInTheDocument()
     expect(resetButton).toBeDisabled()
 
     fireEvent.click(resetButton)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('allows reset after sync confirms API ownership', () => {
+  it('allows reset once synced', () => {
     useBudgetStore.setState({ syncStatus: 'SYNCED' })
     render(<MemoryRouter><AccountSettingsPage /></MemoryRouter>)
 

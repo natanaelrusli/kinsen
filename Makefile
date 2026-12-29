@@ -32,7 +32,7 @@ ENV_FILE   := $(APP_DIR)/.env.local
 PNPM       := pnpm
 
 .PHONY: help setup packages node pnpm install env build migrate service nginx deploy update https \
-        start stop restart status logs backup check-env check-domain
+        start stop restart status logs backup stop-before-migrate check-env check-domain
 
 help:
 	@echo "Kinsen deploy targets (override with DOMAIN=, WEB_PORT=, API_PORT=, DATA_DIR=):"
@@ -77,6 +77,8 @@ env:
 	    '# Clerk PRODUCTION instance keys (https://dashboard.clerk.com)' \
 	    'CLERK_PUBLISHABLE_KEY=' \
 	    'CLERK_SECRET_KEY=' \
+	    '# Optional: only these Clerk user IDs may use this server, e.g. user_abc,user_def (no spaces)' \
+	    'ALLOWED_USER_IDS=' \
 	    > $(ENV_FILE); \
 	  chmod 600 $(ENV_FILE); \
 	  echo "Created $(ENV_FILE) - fill in your Clerk keys"; \
@@ -98,6 +100,11 @@ build: check-env
 	cd $(APP_DIR) && $(PNPM) --filter @kinsen/api build
 	cd $(APP_DIR) && $(PNPM) --filter @kinsen/web build
 
+# The running API cannot use a newer schema, and must not write between the pre-migration backup and the migration.
+stop-before-migrate:
+	@if systemctl cat $(SERVICE) >/dev/null 2>&1; then sudo systemctl stop $(SERVICE); fi
+
+# Copies the database to $(DATA_DIR)/backups first when its schema is about to change.
 migrate:
 	sudo install -d -o $(APP_USER) -g $(APP_USER) -m 750 $(DATA_DIR)
 	cd $(APP_DIR)/apps/api && set -a && . $(ENV_FILE) && set +a && \
@@ -126,8 +133,10 @@ nginx:
 	sudo nginx -t
 	sudo systemctl reload nginx
 
-deploy: build migrate service nginx
+deploy: build stop-before-migrate migrate service nginx
 	@sleep 2; curl -fsS http://127.0.0.1:$(API_PORT)/api/health && echo && echo "Deployed: http://$(if $(filter _,$(DOMAIN)),$(PUBLIC_IP),$(DOMAIN))$(if $(filter 80,$(WEB_PORT)),,:$(WEB_PORT))"
+	@grep -qE '^ALLOWED_USER_IDS=.+' $(ENV_FILE) || \
+	  echo "NOTE: anyone who can sign up in your Clerk application can use this server. To limit it, set ALLOWED_USER_IDS in $(ENV_FILE), then run 'make restart'."
 
 update:
 	cd $(APP_DIR) && git pull --ff-only

@@ -141,14 +141,12 @@ describe('canRestore', () => {
     useBudgetStore.setState({ syncStatus: 'PENDING' })
     expect(canRestore().reason).toMatch(/waiting to be sent/)
     const reasons = new Set<string>()
-    for (const status of ['ERROR', 'LOCAL', 'PENDING', 'NEEDS_DECISION', 'ACCOUNT_MISMATCH'] as const) {
+    for (const status of ['ERROR', 'LOCAL', 'PENDING', 'NEEDS_DECISION'] as const) {
       useBudgetStore.setState({ syncStatus: status })
       reasons.add(canRestore().reason ?? '')
     }
-    expect(reasons.size).toBe(5)
+    expect(reasons.size).toBe(4)
     expect([...reasons].some((reason) => /^wait/i.test(reason))).toBe(false)
-    useBudgetStore.setState({ syncStatus: 'ACCOUNT_MISMATCH' })
-    expect(canRestore().ok).toBe(false)
     useBudgetStore.setState({ syncStatus: 'NEEDS_DECISION' })
     expect(canRestore().ok).toBe(false)
     useBudgetStore.setState({ syncStatus: 'SYNCED', saving: true })

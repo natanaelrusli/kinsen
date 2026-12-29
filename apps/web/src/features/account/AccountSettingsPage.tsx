@@ -77,11 +77,7 @@ export function AccountSettingsPage() {
   const phrase = action ? confirmationPhrase[action] : ''
   const isReset = action === 'reset'
   const resetUnavailable = syncStatus !== 'SYNCED'
-  const resetHint = syncStatus === 'ACCOUNT_MISMATCH'
-    ? 'Reset is unavailable because this API budget is linked to a different Clerk account. Sign in with the linked account to reset its data.'
-    : resetUnavailable
-      ? `Sync your budget before resetting. Current sync status: ${syncStatus.toLowerCase()}.`
-      : null
+  const resetHint = resetUnavailable ? `Sync your budget before resetting. Current sync status: ${syncStatus.toLowerCase()}.` : null
 
   return (
     <Stack as="div" className="account-settings-page" gap={0}>
@@ -108,7 +104,7 @@ export function AccountSettingsPage() {
             <h2 id="reset-account-title">Reset all account data</h2>
             <p>Delete your budget, assets, liabilities, PLN Token Tracker readings, subscriptions, categories, commitments, transactions and queued changes. This data is cleared from the Kinsen API. Other devices clear their local copies the next time they connect. This reset requires an internet connection. Your Clerk sign-in stays active.</p>
             {resetHint && (
-              <p id="reset-account-hint" className="account-setting-hint" role={syncStatus === 'ACCOUNT_MISMATCH' ? 'alert' : 'status'}>
+              <p id="reset-account-hint" className="account-setting-hint" role="status">
                 {resetHint}
               </p>
             )}

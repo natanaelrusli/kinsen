@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import request from 'supertest'
 import { createSampleSnapshot } from '@kinsen/budget-domain'
 import type { BudgetSnapshot, GoldPriceResponse } from '@kinsen/budget-domain'
-import { migrateDatabase, openDatabase } from '../db/database.js'
+import { openDatabase } from '../db/database.js'
 import { SqliteBudgetRepository } from '../repositories/sqlite-budget-repository.js'
 import { createApiApp, type ApiAccountActions, type ApiAuthProvider } from '../http/app.js'
 import type { DatabaseSync } from 'node:sqlite'
@@ -25,7 +25,7 @@ const testAuth: ApiAuthProvider = {
 
 beforeEach(() => {
   database = openDatabase(':memory:')
-  app = createApiApp(new SqliteBudgetRepository(database), testAuth)
+  app = createApiApp(database, testAuth)
 })
 
 afterEach(() => database.close())
@@ -37,16 +37,8 @@ describe('budget API', () => {
     expect(response.body).toEqual({ status: 'ok', database: 'ok' })
   })
 
-  it('requires authentication and prevents another account from reading the budget', async () => {
+  it('requires authentication', async () => {
     await request(app).get('/api/budget').set('x-test-user', 'anonymous').expect(401)
-
-    const snapshot = createSampleSnapshot('2024-01-02')
-    await postWithGeneration('/api/budget/import').send(snapshot).expect(201)
-
-    const unauthorized = await request(app).get('/api/budget').set('x-test-user', 'user_other')
-    expect(unauthorized.status).toBe(403)
-    expect(unauthorized.body.error.code).toBe('ACCOUNT_NOT_OWNER')
-    expect((await request(app).get('/api/budget')).body.snapshot).toEqual(sortedSnapshot(snapshot))
   })
 
   it('stores a category icon through import and rejects malformed icon keys', async () => {
@@ -59,87 +51,11 @@ describe('budget API', () => {
     await postWithGeneration('/api/budget/import').send({ ...snapshot, categories: [{ ...snapshot.categories[0], icon: 'Not Valid!' }, ...snapshot.categories.slice(1)] }).expect(400)
   })
 
-  it('transfers API ownership without changing the budget snapshot', () => {
-    const snapshot = createSampleSnapshot('2024-01-02')
-    const repository = new SqliteBudgetRepository(database)
-    repository.importIfEmpty(snapshot)
-    expect(repository.claimOrVerifyOwner('user_first')).toBe(true)
-
-    expect(repository.transferOwnerTo('user_second')).toBe(true)
-    expect(repository.transferOwnerTo('user_second')).toBe(false)
-    expect(repository.claimOrVerifyOwner('user_first')).toBe(false)
-    expect(repository.claimOrVerifyOwner('user_second')).toBe(true)
-    expect(repository.getSnapshot()).toEqual(sortedSnapshot(snapshot))
-  })
-
-  it('adds account ownership to an existing v1 budget without dropping its snapshot', () => {
-    const snapshot = createSampleSnapshot('2024-01-02')
-    const repository = new SqliteBudgetRepository(database)
-    repository.importIfEmpty(snapshot)
-    database.exec('DROP TABLE app_owner')
-
-    database.prepare('DELETE FROM schema_migrations WHERE version >= 2').run()
-
-    migrateDatabase(database)
-
-    const migratedRepository = new SqliteBudgetRepository(database)
-    expect(migratedRepository.getSnapshot()).toEqual(sortedSnapshot(snapshot))
-    expect(migratedRepository.claimOrVerifyOwner('user_first')).toBe(true)
-    expect(migratedRepository.claimOrVerifyOwner('user_second')).toBe(false)
-  })
-  it('adds the category icon column to an existing version-three database', () => {
-    const snapshot = createSampleSnapshot('2024-01-02')
-    const repository = new SqliteBudgetRepository(database)
-    repository.importIfEmpty(snapshot)
-    database.exec('ALTER TABLE categories DROP COLUMN icon')
-    database.prepare('DELETE FROM schema_migrations WHERE version >= 4').run()
-    migrateDatabase(database)
-    expect(repository.getSnapshot()).toEqual(sortedSnapshot(snapshot))
-    repository.saveBudget(snapshot.period!, snapshot.categories.map((category) => category.id === 'food' ? { ...category, icon: 'food' } : category))
-    expect(repository.getSnapshot().categories.find((category) => category.id === 'food')?.icon).toBe('food')
-  })
-  it('stores the Cold money log and adds its column to an existing version-seven database', () => {
-    const snapshot = createSampleSnapshot('2024-01-02')
-    const repository = new SqliteBudgetRepository(database)
-    repository.importIfEmpty(snapshot)
-    database.exec('ALTER TABLE budget_period DROP COLUMN reserve_log')
-    database.prepare('DELETE FROM schema_migrations WHERE version >= 8').run()
-    migrateDatabase(database)
-    expect(repository.getSnapshot().period?.reserveLog).toBeUndefined()
-    const reserveLog = [{ id: 'cold_1', date: '2024-01-03', change: 500000, reserveAfter: snapshot.period!.reserveAmount, reason: 'AUTO_LEFTOVER' as const }]
-    repository.saveBudget({ ...snapshot.period!, reserveLog }, snapshot.categories)
-    expect(repository.getSnapshot().period?.reserveLog).toEqual(reserveLog)
-  })
-  it('adds the account data generation to an existing version-two database', () => {
-    const snapshot = createSampleSnapshot('2024-01-02')
-    const repository = new SqliteBudgetRepository(database)
-    repository.importIfEmpty(snapshot)
-    expect(repository.claimOrVerifyOwner('user_first')).toBe(true)
-
-    database.exec(`
-      CREATE TABLE app_owner_v2 (
-        singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
-        user_id TEXT NOT NULL UNIQUE
-      );
-      INSERT INTO app_owner_v2 (singleton, user_id) SELECT singleton, user_id FROM app_owner;
-      DROP TABLE app_owner;
-      ALTER TABLE app_owner_v2 RENAME TO app_owner;
-    `)
-    database.prepare('DELETE FROM schema_migrations WHERE version >= 3').run()
-    migrateDatabase(database)
-
-    expect(repository.getSnapshot()).toEqual(sortedSnapshot(snapshot))
-    expect(repository.claimOrVerifyOwner('user_first')).toBe(true)
-    expect(repository.getDataGeneration()).toBe(0)
-  })
-
-  it('resets API budget data for its owner and increments the generation', async () => {
+  it('resets the budget data of an account and increments its generation', async () => {
     const original = createSampleSnapshot('2024-01-02')
     await postWithGeneration('/api/budget/import').send(original).expect(201)
 
     await request(app).delete('/api/account/data').set('x-test-user', 'anonymous').expect(401)
-    await request(app).delete('/api/account/data').set('x-test-user', 'user_other').expect(403)
-    expect((await request(app).get('/api/budget')).body.snapshot).toEqual(sortedSnapshot(original))
 
     const reset = await request(app).delete('/api/account/data').set('x-kinsen-data-generation', '0').expect(200)
     expect(reset.body).toEqual({ dataGeneration: 1 })
@@ -161,16 +77,16 @@ describe('budget API', () => {
     expect((await request(app).get('/api/budget')).body.dataGeneration).toBe(1)
   })
 
-  it('deactivates only the authenticated owner and keeps its budget data', async () => {
+  it('deactivates only the calling user and keeps their budget data', async () => {
     const original = createSampleSnapshot('2024-01-02')
     await postWithGeneration('/api/budget/import').send(original).expect(201)
     const deactivatedUsers: string[] = []
     const accountActions: ApiAccountActions = {
       deactivateUser: async (userId) => { deactivatedUsers.push(userId) },
     }
-    app = createApiApp(new SqliteBudgetRepository(database), testAuth, accountActions)
+    app = createApiApp(database, testAuth, accountActions)
 
-    await request(app).post('/api/account/deactivate').set('x-test-user', 'user_other').expect(403)
+    await request(app).post('/api/account/deactivate').set('x-test-user', 'anonymous').expect(401)
     expect(deactivatedUsers).toEqual([])
     await request(app).post('/api/account/deactivate').expect(204)
     expect(deactivatedUsers).toEqual(['user_test_default'])
@@ -184,13 +100,11 @@ describe('budget API', () => {
     try {
       fileDatabase = openDatabase(path)
       const snapshot = createSampleSnapshot('2024-01-02')
-      new SqliteBudgetRepository(fileDatabase).importIfEmpty(snapshot)
+      new SqliteBudgetRepository(fileDatabase, 'user_first').importIfEmpty(snapshot)
       fileDatabase.close()
       fileDatabase = openDatabase(path)
-      const repository = new SqliteBudgetRepository(fileDatabase)
-      expect(repository.claimOrVerifyOwner('user_first')).toBe(true)
+      const repository = new SqliteBudgetRepository(fileDatabase, 'user_first')
       expect(repository.getSnapshot()).toEqual(sortedSnapshot(snapshot))
-      expect(repository.claimOrVerifyOwner('user_second')).toBe(false)
     } finally {
       fileDatabase?.close()
       rmSync(directory, { recursive: true, force: true })
@@ -327,12 +241,10 @@ describe('protected gold prices API', () => {
     }],
   }
 
-  it('denies anonymous and non-owner callers before invoking the reader', async () => {
+  it('denies anonymous callers before invoking the reader', async () => {
     const getPrices = vi.fn().mockResolvedValue(prices)
-    app = createApiApp(new SqliteBudgetRepository(database), testAuth, undefined, { getPrices })
+    app = createApiApp(database, testAuth, undefined, { getPrices })
     await request(app).get('/api/gold-prices?source=logammulia').set('x-test-user', 'anonymous').expect(401)
-    await request(app).get('/api/budget').expect(200)
-    await request(app).get('/api/gold-prices?source=logammulia').set('x-test-user', 'user_other').expect(403)
     expect(getPrices).not.toHaveBeenCalled()
   })
 
@@ -344,17 +256,16 @@ describe('protected gold prices API', () => {
     '/api/gold-prices?source=https%3A%2F%2Fexample.com',
   ])('rejects invalid source query values without fetching: %s', async (url) => {
     const getPrices = vi.fn().mockResolvedValue(prices)
-    app = createApiApp(new SqliteBudgetRepository(database), testAuth, undefined, { getPrices })
+    app = createApiApp(database, testAuth, undefined, { getPrices })
     const response = await request(app).get(url).expect(400)
     expect(response.body.error.code).toBe('INVALID_REQUEST')
     expect(getPrices).not.toHaveBeenCalled()
   })
 
   it('serves authenticated no-store quotes without a generation header or budget changes', async () => {
-    const repository = new SqliteBudgetRepository(database)
-    repository.importIfEmpty(createSampleSnapshot('2024-01-02'))
+    new SqliteBudgetRepository(database, 'user_test_default').importIfEmpty(createSampleSnapshot('2024-01-02'))
     const getPrices = vi.fn().mockResolvedValue(prices)
-    app = createApiApp(repository, testAuth, undefined, { getPrices })
+    app = createApiApp(database, testAuth, undefined, { getPrices })
     const before = (await request(app).get('/api/budget').expect(200)).body
     const response = await request(app).get('/api/gold-prices?source=logammulia').expect(200)
     expect(response.body).toEqual(prices)
@@ -364,7 +275,7 @@ describe('protected gold prices API', () => {
   })
 
   it('keeps the asset revision monotonic across an account reset and still supports a restore GET then PUT', async () => {
-    app = createApiApp(new SqliteBudgetRepository(database), testAuth)
+    app = createApiApp(database, testAuth)
     const data = { assets: [{ id: 'a1' }], assetEntries: [], valuations: [], liabilities: [], liabilityEntries: [] }
     await request(app).put('/api/assets').send({ baseRevision: 0, data }).expect(200)
     await request(app).put('/api/assets').send({ baseRevision: 1, data }).expect(200)
@@ -385,7 +296,7 @@ describe('protected gold prices API', () => {
   })
 
   it('syncs PLN readings with optimistic revisions and empties them on account reset', async () => {
-    app = createApiApp(new SqliteBudgetRepository(database), testAuth)
+    app = createApiApp(database, testAuth)
     const data = [{ id: 'r1', date: '2026-01-01', sequence: 0, remainingMilliKwh: 68_000 }]
     expect((await request(app).get('/api/electricity').expect(200)).body).toEqual({ revision: 0, data: null })
     expect((await request(app).put('/api/electricity').send({ baseRevision: 0, data }).expect(200)).body).toEqual({ revision: 1 })
@@ -398,7 +309,7 @@ describe('protected gold prices API', () => {
   })
 
   it('syncs asset snapshots with optimistic revisions', async () => {
-    app = createApiApp(new SqliteBudgetRepository(database), testAuth)
+    app = createApiApp(database, testAuth)
     const data = { assets: [{ id: 'a1' }], assetEntries: [], valuations: [], liabilities: [], liabilityEntries: [] }
     expect((await request(app).get('/api/assets').expect(200)).body).toEqual({ revision: 0, data: null })
     expect((await request(app).put('/api/assets').send({ baseRevision: 0, data }).expect(200)).body).toEqual({ revision: 1 })
@@ -407,7 +318,7 @@ describe('protected gold prices API', () => {
   })
 
   it('syncs per-account documents with optimistic revisions, validates them, and resets only subscriptions', async () => {
-    app = createApiApp(new SqliteBudgetRepository(database), testAuth)
+    app = createApiApp(database, testAuth)
     const subscriptions = [{ id: 's1', name: 'Netflix', segments: [] }]
     const preferences = { themeColor: 'ocean', colorMode: 'dark' }
     expect((await request(app).get('/api/sync/subscriptions').expect(200)).body).toEqual({ revision: 0, data: null })
@@ -418,7 +329,6 @@ describe('protected gold prices API', () => {
     expect((await request(app).put('/api/sync/preferences').send({ baseRevision: 0, data: preferences }).expect(200)).body).toEqual({ revision: 1 })
     expect((await request(app).put('/api/sync/bank-email').send({ baseRevision: 0, data: { gmailAddress: 'a@b.co' } }).expect(200)).body).toEqual({ revision: 1 })
     await request(app).get('/api/sync/unknown').expect(400)
-    await request(app).get('/api/sync/subscriptions').set('x-test-user', 'user_other').expect(403)
     await request(app).get('/api/sync/subscriptions').set('x-test-user', 'anonymous').expect(401)
 
     await request(app).delete('/api/account/data').set('x-kinsen-data-generation', '0').expect(200)
@@ -427,20 +337,12 @@ describe('protected gold prices API', () => {
     expect((await request(app).get('/api/sync/bank-email').expect(200)).body.revision).toBe(1)
   })
 
-  it('claims an unclaimed owner just like other protected GET routes', async () => {
-    const getPrices = vi.fn().mockResolvedValue(prices)
-    app = createApiApp(new SqliteBudgetRepository(database), testAuth, undefined, { getPrices })
-    await request(app).get('/api/gold-prices?source=logammulia').set('x-test-user', 'first_owner').expect(200)
-    await request(app).get('/api/budget').set('x-test-user', 'user_other').expect(403)
-    await request(app).get('/api/budget').set('x-test-user', 'first_owner').expect(200)
-  })
-
   it.each([
     [502, 'GOLD_PRICE_UNAVAILABLE', 'Gold prices are currently unavailable.'],
     [504, 'GOLD_PRICE_TIMEOUT', 'Gold price request timed out.'],
   ] as const)('preserves structured provider error %s', async (status, code, message) => {
     const getPrices = vi.fn().mockRejectedValue(new HttpError(status, code, message))
-    app = createApiApp(new SqliteBudgetRepository(database), testAuth, undefined, { getPrices })
+    app = createApiApp(database, testAuth, undefined, { getPrices })
     const response = await request(app).get('/api/gold-prices?source=logammulia').expect(status)
     expect(response.body).toEqual({ error: { code, message } })
   })
@@ -449,7 +351,7 @@ describe('protected gold prices API', () => {
 describe('protected subscription logo API', () => {
   it('requires sign-in, validates the name and returns the logo', async () => {
     const find = vi.fn().mockResolvedValueOnce({ domain: 'netflix.com', dataUrl: 'data:image/png;base64,AAAA' }).mockResolvedValue(null)
-    app = createApiApp(new SqliteBudgetRepository(database), testAuth, undefined, undefined, { find })
+    app = createApiApp(database, testAuth, undefined, undefined, { find })
     await request(app).get('/api/subscription-logo?name=Netflix').set('x-test-user', 'anonymous').expect(401)
     await request(app).get('/api/subscription-logo').expect(400)
     expect(find).not.toHaveBeenCalled()

@@ -1,4 +1,5 @@
 import { BudgetApiClient, BudgetApiError, type SyncDocumentKey } from '../../infrastructure/api/budget-api-client'
+import { scopedStorageName } from '../storage-scope'
 
 export interface DocumentSyncOptions<T> {
   key: SyncDocumentKey
@@ -63,8 +64,8 @@ export function startDocumentSync(): () => void {
 
 export function createDocumentSync<T>(options: DocumentSyncOptions<T>): DocumentSync<T> {
   const client = new BudgetApiClient()
-  const revisionKey = `kinsen-sync-${options.key}-revision`
-  const dirtyKey = `kinsen-sync-${options.key}-dirty`
+  const revisionKey = scopedStorageName(`kinsen-sync-${options.key}-revision`)
+  const dirtyKey = scopedStorageName(`kinsen-sync-${options.key}-dirty`)
   const listeners = new Set<(value: T) => void>()
   let epoch = 0
   let syncing: Promise<void> | null = null

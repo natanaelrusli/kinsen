@@ -12,6 +12,13 @@ export type Release = {
  * the entry matching the running build as "Current".
  */
 export const releases: Release[] = [
+  { version: 'v2.0.0', date: '2026-12-29', title: 'Kinsen for more than one person', changes: [
+    { kind: 'new', text: 'Everyone who signs in now gets their own private budget, assets, PLN readings, subscriptions and settings. Existing data stays with its current owner.' },
+    { kind: 'new', text: 'Several people can share one browser. Signing in as someone else opens their own data and never shows yours.' },
+    { kind: 'new', text: 'If you run your own server, you can limit it to the accounts you choose.' },
+    { kind: 'improved', text: 'Signing in now returns you to the page you opened instead of the Overview.' },
+    { kind: 'improved', text: 'The server backs up its database automatically before every upgrade that changes it.' },
+  ] },
   { version: 'v1.31.1', date: '2026-12-29', title: 'Blank screen fix', changes: [
     { kind: 'fixed', text: 'The app no longer goes blank when a commitment or an earlier subscription price ended before the budget period being calculated, including the suggestion for your next cycle.' },
   ] },

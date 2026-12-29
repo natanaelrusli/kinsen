@@ -5,11 +5,12 @@ import { assetRepository, budgetRepository } from '../../infrastructure/reposito
 import { BudgetApiClient, BudgetApiError } from '../../infrastructure/api/budget-api-client'
 import { localToday } from '../format/date'
 import { newId } from '../format/id'
+import { scopedStorageName } from '../storage-scope'
 
 const assetUseCases = new AssetUseCases(assetRepository)
 const goldClient = new BudgetApiClient()
-const REV_KEY = 'kinsen-assets-revision'
-const DIRTY_KEY = 'kinsen-assets-dirty'
+const REV_KEY = scopedStorageName('kinsen-assets-revision')
+const DIRTY_KEY = scopedStorageName('kinsen-assets-dirty')
 const store = {
   get: (key: string) => { try { return localStorage.getItem(key) } catch { return null } },
   set: (key: string, value: string) => { try { localStorage.setItem(key, value) } catch { /* storage unavailable */ } },

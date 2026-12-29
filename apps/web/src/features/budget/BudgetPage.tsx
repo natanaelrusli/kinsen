@@ -21,6 +21,7 @@ import { CategoryIcon, CategoryIconField } from '../../shared/components/Categor
 import { useBudgetStore } from '../../shared/state/budget-store'
 import { ConfirmationDialog } from '../../shared/components/ConfirmationDialog'
 import { BudgetProposalCard } from './BudgetProposalCard'
+import { scopedStorageName } from '../../shared/storage-scope'
 
 const dateSchema = z.string().refine((value) => {
   try { parseDateOnly(value); return true } catch { return false }
@@ -68,7 +69,7 @@ const budgetSchema = z.object({
 
 type BudgetFormValues = z.infer<typeof budgetSchema>
 
-const COLD_MONEY_PREF_KEY = 'kinsen.coldMoneyAuto'
+const COLD_MONEY_PREF_KEY = scopedStorageName('kinsen.coldMoneyAuto')
 const MAX_RESERVE_LOG = 50
 
 /** Whether leftover budget goes to Cold money by itself. On unless the person turned it off on this device. */
@@ -76,7 +77,7 @@ function readColdMoneyPreference(): boolean {
   try { return window.localStorage.getItem(COLD_MONEY_PREF_KEY) !== 'off' } catch { return true }
 }
 
-const PROPOSAL_DISMISSED_KEY = 'kinsen.budgetProposalDismissed'
+const PROPOSAL_DISMISSED_KEY = scopedStorageName('kinsen.budgetProposalDismissed')
 const proposalKey = (period: BudgetPeriod) => `${period.id}:${period.startDate}`
 function readProposalDismissed(): string | null { try { return window.localStorage.getItem(PROPOSAL_DISMISSED_KEY) } catch { return null } }
 function writeProposalDismissed(key: string): void { try { window.localStorage.setItem(PROPOSAL_DISMISSED_KEY, key) } catch { /* only hides the card on this device */ } }

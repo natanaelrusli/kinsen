@@ -1,6 +1,7 @@
 import type { AttentionItem } from '@kinsen/budget-domain'
+import { scopedStorageName } from '../../shared/storage-scope'
 
-export const notifiedStorageKey = 'kinsen-notified-reminders'
+export const notifiedStorageKey = scopedStorageName('kinsen-notified-reminders')
 const retentionDays = 14
 
 /** Injected so tests (and private-mode browsers) never depend on real localStorage. */
