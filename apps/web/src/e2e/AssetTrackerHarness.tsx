@@ -18,6 +18,7 @@ import { CommitmentsPage } from '../features/commitments/CommitmentsPage'
 import { TransactionsPage } from '../features/transactions/TransactionsPage'
 import { ElectricityPage } from '../features/electricity/ElectricityPage'
 import { ReportsPage } from '../features/reports/ReportsPage'
+import { StatisticsPage } from '../features/statistics/StatisticsPage'
 import { AnnualFundsPage } from '../features/annual-funds/AnnualFundsPage'
 import { AppShellChrome } from '../shared/components/AppShell'
 import { useAssetStore } from '../shared/state/asset-store'
@@ -45,6 +46,8 @@ const initialPath = electricityTrackerE2E
         ? '/annual-funds'
       : search.get('reports-e2e') === '1'
         ? '/reports'
+      : search.get('statistics-e2e') === '1'
+        ? '/statistics'
       : search.get('dashboard-e2e') === '1'
         ? '/'
         : search.get('calendar-e2e') === '1'
@@ -82,6 +85,16 @@ function initializeHarness(): Promise<void> {
         for (const [index, [day, categoryId, amount, description]] of rows.entries()) {
           await budgetRepository.saveTransaction({ id: `e2e-cal-${index}`, description, categoryId, amount, date: `${month}-${String(day).padStart(2, '0')}` })
         }
+      }
+      // Repeats a few expenses over past months so the statistics have trends to show.
+      if (search.get('statistics-e2e') === '1' && !existing.transactions.some((item) => item.id === 'e2e-stat-0')) {
+        const rows: Array<[string, number, string, number]> = [['food', 45_000, 'Lunch', 3], ['transport', 60_000, 'Ride', 5], ['food', 380_000, 'Groceries', 8], ['personal', 550_000, 'Clothes', 26]]
+        for (let day = 0; day < 150; day += 1) {
+          for (const [categoryId, amount, description, every] of rows) {
+            if (day % every === 1) await budgetRepository.saveTransaction({ id: `e2e-stat-${description}-${day}`, description, categoryId, amount: amount + (day % 7) * 9_000, date: addDays(today, -day) })
+          }
+        }
+        await budgetRepository.saveTransaction({ id: 'e2e-stat-0', description: 'Rent', categoryId: 'home', amount: 3_000_000, date: `${today.slice(0, 7)}-01`, plannedExpenseId: 'rent', plannedOccurrenceDate: `${today.slice(0, 7)}-01` })
       }
       // `annual-funds-e2e=seeded` adds yearly bills so the list has rows; plain `1` shows the empty state.
       if (search.get('annual-funds-e2e') === 'seeded' && !existing.plannedExpenses.some((item) => item.id === 'e2e-yearly-insurance')) {
@@ -150,6 +163,7 @@ function AssetTrackerFlow() {
         <Route path="/commitments" element={<CommitmentsPage />} />
         <Route path="/activity" element={<TransactionsPage />} />
         <Route path="/reports" element={<ReportsPage />} />
+        <Route path="/statistics" element={<StatisticsPage />} />
         <Route path="/annual-funds" element={<AnnualFundsPage />} />
         <Route path="/budget" element={workspaceE2E ? <BudgetPage /> : <Stack className="page-content"><BudgetPage /></Stack>} />
         <Route path="/settings" element={workspaceE2E ? <SettingsPage /> : <Stack className="page-content"><SettingsPage /></Stack>} />

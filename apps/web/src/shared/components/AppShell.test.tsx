@@ -113,6 +113,7 @@ describe('AppShell navigation', () => {
       'Annual funds',
       'Activity',
       'Reports',
+      'Statistics',
     ])
     expect(rail.getByRole('button', { name: 'Overview' })).toHaveAttribute('data-active', 'true')
   })
@@ -202,6 +203,7 @@ describe('AppShell navigation', () => {
       'Annual funds',
       'Activity',
       'Reports',
+      'Statistics',
     ])
   })
 

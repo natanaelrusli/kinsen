@@ -44,6 +44,7 @@ const destinations: Destination[] = [
   { id: 'annual-funds', to: '/annual-funds', label: 'Annual funds', icon: 'wallet', keywords: ['dana tahunan', 'sinking', 'insurance', 'tax', 'school', 'eid', 'yearly'] },
   { id: 'activity', to: '/activity', label: 'Activity', icon: 'activity', keywords: ['transactions', 'spending'] },
   { id: 'reports', to: '/reports', label: 'Reports', icon: 'activity', keywords: ['export', 'csv', 'pdf', 'summary', 'spending'] },
+  { id: 'statistics', to: '/statistics', label: 'Statistics', icon: 'activity', keywords: ['trends', 'analysis', 'insights', 'monthly', 'habits', 'spending'] },
   { id: 'assets', to: '/assets', label: 'Assets', icon: 'assets', keywords: ['accounts', 'net worth'] },
   { id: 'electricity', to: '/electricity', label: 'PLN Token Tracker', icon: 'electricity', keywords: ['pln', 'token', 'electricity', 'meter', 'kwh'] },
   { id: 'split-bill', to: '/split-bill', label: 'Split bill', icon: 'wallet', keywords: ['share', 'friends', 'dinner', 'tip', 'tax'] },
@@ -116,7 +117,7 @@ type SidebarSection = {
  * parent with nested children.
  */
 const sidebarSections: [SidebarSection, ...SidebarSection[]] = [
-  { id: 'overview', title: 'Overview', subtitle: 'Daily plan and review', icon: 'overview', destinationIds: ['overview', 'calendar', 'commitments', 'subscriptions', 'annual-funds', 'activity', 'reports'] },
+  { id: 'overview', title: 'Overview', subtitle: 'Daily plan and review', icon: 'overview', destinationIds: ['overview', 'calendar', 'commitments', 'subscriptions', 'annual-funds', 'activity', 'reports', 'statistics'] },
   { id: 'portfolio', title: 'Portfolio', subtitle: 'Accounts and net worth', icon: 'assets', destinationIds: ['assets'] },
   { id: 'apps', title: 'Apps', subtitle: 'Extra tools', icon: 'electricity', destinationIds: ['electricity', 'split-bill', 'loan-calculator', 'installment-simulation', 'savings-goal'] },
   { id: 'manage', title: 'Manage', subtitle: 'Preferences and settings', icon: 'settings', destinationIds: ['settings', 'budget'] },
